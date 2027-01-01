@@ -210,12 +210,14 @@ class Workspace(unittest.TestCase):
     def test_report_output_protection(self):
         result = self.root / "demo.html"
         self.command("report", "-o", result)
+        first = result.read_bytes()
         self.command("report", "-o", result, code=2)
         self.command("report", "-o", result, "--force")
         with store.connect(self.base) as db:
-            rows = db.execute("SELECT content FROM reports").fetchall()
+            rows = db.execute("SELECT content FROM reports ORDER BY id").fetchall()
             self.assertEqual(len(rows), 2)
-            self.assertEqual(rows[0][0], result.read_bytes())
+            self.assertEqual(rows[0][0], first)
+            self.assertEqual(rows[1][0], result.read_bytes())
         self.command("report", "-o", self.root / "no.exe", code=2)
 
     def test_header_cli(self):
