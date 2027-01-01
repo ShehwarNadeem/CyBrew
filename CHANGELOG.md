@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.4.0 · VAPT Lab
+
+- Practice 16 decisions across four fictional policy exercises, with feedback and workspace progress.
+- Compare a follow-up report with existing findings without importing it.
+- Record retests and export the history in HTML and JSON. See the [walkthrough](docs/WORKFLOWS.md#vapt-lab).
+
 ## 0.3.0 · Local accounts
 
 - Create accounts, sign in or use a temporary guest session. Select your initials to sign out.

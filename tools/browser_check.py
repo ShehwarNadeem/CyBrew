@@ -147,6 +147,31 @@ def check(page, url):
     loc("#nodeForm input").fill("Verify publication dates")
     loc("#nodeForm .primary").click()
     expect(loc("#canvas")).to_contain_text("Verify publication dates")
+    loc("nav [data-val=vapt]").click()
+    for i in range(4):
+        loc(f'[name=answer{i}][value=Allow]').check()
+    loc("#labForm .primary").click()
+    expect(loc("#labFeedback")).to_contain_text("2 of 4")
+    for i in (0, 3):
+        loc(f'[name=answer{i}][value=Deny]').check()
+    loc("#labForm .primary").click()
+    expect(loc("#labFeedback")).to_contain_text("4 of 4")
+    loc("#labFeedback button").click()
+    expect(loc(".policy")).to_contain_text("Workspace isolation")
+    loc("[data-val=compare]").click()
+    loc("#compareForm input").set_input_files(EXAMPLES / "zap.json")
+    loc("#compareForm .primary").click()
+    expect(loc("#comparison")).to_contain_text("Repeated · 2")
+    loc("[data-val=review]").click()
+    loc("#retestForm select[name=outcome]").select_option("inconclusive")
+    loc("#retestForm textarea").fill("Record QA-31")
+    loc("#retestForm .primary").click()
+    expect(loc("#toast")).to_have_text("Retest recorded")
+    page.reload()
+    loc("nav [data-val=vapt]").click()
+    expect(loc(".labMenu")).to_contain_text("1/4")
+    loc("[data-val=review]").click()
+    expect(loc(".resultLine").first).to_contain_text("Record QA-31")
     loc("nav [data-val=plan]").click()
     loc("#planForm input[name=title]").fill("Example assessment")
     loc("[name=step0]").check()
@@ -202,6 +227,7 @@ def check(page, url):
             "score",
             "mindmap",
             "plan",
+            "vapt",
             "siem",
         ):
             if width <= 900:

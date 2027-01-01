@@ -16,6 +16,11 @@ DEFAULT = "My workspace"
 DEMO = "Atlas Lab"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workspaces(name TEXT PRIMARY KEY COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS lab(
+    ws TEXT, exercise TEXT, stamp TEXT, PRIMARY KEY(ws,exercise));
+CREATE TABLE IF NOT EXISTS retests(
+    ws TEXT, id TEXT, time TEXT, outcome TEXT, evidence TEXT, previous TEXT, status TEXT);
+CREATE INDEX IF NOT EXISTS retests_ws ON retests(ws,id);
 CREATE TABLE IF NOT EXISTS recent(id INTEGER PRIMARY KEY, ws TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS reports(
     id INTEGER PRIMARY KEY, ws TEXT NOT NULL, created TEXT NOT NULL,
@@ -96,11 +101,11 @@ def connect(base=None):
     db = sqlite3.connect(directory / "cybrew.sqlite3", timeout=10)
     db.row_factory = sqlite3.Row
     try:
-        if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+        if db.execute("PRAGMA user_version").fetchone()[0] < 4:
             db.executescript(SCHEMA)
             with db:
                 db.execute("INSERT OR IGNORE INTO workspaces VALUES (?)", (DEFAULT,))
-                db.execute("PRAGMA user_version=3")
+                db.execute("PRAGMA user_version=4")
         with db:
             yield db
     finally:
@@ -231,6 +236,11 @@ def snapshot(db, ws):
         if f["status"] in STATUSES[:2]:
             assets[f["asset"]]["active"] += 1
     scoring.annotate(db, ws, findings)
+    for row in db.execute(
+        "SELECT id,time,outcome,evidence,previous,status FROM retests WHERE ws=? ORDER BY rowid",
+        (ws,),
+    ):
+        findings[row["id"]].setdefault("retests", []).append(dict(row))
     for row in db.execute("SELECT id,time,status FROM changes WHERE ws=? ORDER BY rowid", (ws,)):
         findings[row["id"]]["history"].append([row["time"], row["status"]])
     imports = db.execute(

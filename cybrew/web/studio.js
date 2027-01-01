@@ -27,6 +27,7 @@ export function createStudio(app) {
     score: "Calculate a CVSS v3.1 base score from the eight base metrics.",
     mindmap:
       "Plan a research question, organize sources and record what you verified.",
+    vapt: "Practice with fictional cases or record a retest from your own evidence.",
     plan: "Track scope, evidence and retesting for an authorized assessment.",
   };
   const clicks = {},
@@ -55,6 +56,7 @@ export function createStudio(app) {
     theme(mode);
     if (lastWorkspace !== app.data.workspace) {
       selected = "";
+      reviewId = "";
       eventFilters = {};
       lastWorkspace = app.data.workspace;
     }
@@ -349,6 +351,125 @@ export function createStudio(app) {
   }
   forms.rating = () => (selected ? applyScore(selected, vector()) : compute());
   clicks.clearScore = (id) => applyScore(id, "");
+
+  let exercise = "roles", labMode = "practice", reviewId = "";
+  const symbols = {roles:"key-round", tenants:"layers", logs:"file-text", release:"box"};
+  function vapt() {
+    const cases = app.data.exercises;
+    const done = cases.filter(c => c.completed).length;
+    return `<div class="labMenu">
+      <button data-act="labMode" data-val="practice" aria-pressed="${labMode === "practice"}">${ic("book-open")}Practice · ${done}/${cases.length}</button>
+      <button data-act="labMode" data-val="compare" aria-pressed="${labMode === "compare"}">${ic("layers")}Compare report</button>
+      <button data-act="labMode" data-val="review" aria-pressed="${labMode === "review"}">${ic("shield-check")}Retest findings</button>
+      <button data-act="nav" data-val="plan">${ic("list-checks")}Assessment plan</button>
+    </div>${labMode === "compare" ? comparison() : labMode === "review" ? retests() : practice(cases)}`;
+  }
+  function practice(cases) {
+    const c = cases.find(item => item.id === exercise);
+    return `<div class="scanTiles labTiles">${cases.map(item =>
+      `<button class="panel" data-act="exercise" data-val="${item.id}" aria-pressed="${c === item}">
+        ${ic(item.completed ? "circle-check" : symbols[item.id],24)}
+        <b>${esc(item.title)}</b><small>${item.completed ? "Completed" : item.rows.length + " decisions"}</small>
+      </button>`).join("")}</div>
+      <div class="split labSplit"><form class="panel pad" id="labForm">
+      ${block("Decision matrix","Choose whether the policy allows each fictional example.", "clipboard-list")}
+      ${c.rows.map((row,i) => `<fieldset class="labRow"><legend>${esc(row)}</legend>
+        ${["Allow","Deny"].map(v => `<label><input required type="radio" name="answer${i}" value="${v}"><span>${v}</span></label>`).join("")}
+      </fieldset>`).join("")}
+      <div class="formfoot">${submit("Check decisions","shield-check")}</div></form>
+      <div class="panel pad policy">${block(esc(c.title),"Fictional policy · Offline",symbols[c.id])}
+      <p>${esc(c.policy)}</p>
+      <div id="labFeedback" aria-live="polite"></div></div></div>`;
+  }
+  clicks.labMode = mode => {
+    labMode = mode;
+    draw();
+  };
+  clicks.exercise = id => {
+    exercise = id;
+    labMode = "practice";
+    draw();
+  };
+  forms.labForm = async (values, form) => {
+    const c = app.data.exercises.find(item => item.id === exercise);
+    const answers = c.rows.map((_,i) => values["answer" + i] === "Allow");
+    const result = await api("lab", {exercise, answers});
+    if (result.passed) c.completed = true;
+    if (!form.isConnected) return;
+    if (result.passed) {
+      draw();
+      answers.forEach((v,i) => {
+        $("#labForm").elements["answer" + i].value = v ? "Allow" : "Deny";
+      });
+    }
+    const next = app.data.exercises.find(item => !item.completed);
+    document.querySelectorAll(".labRow").forEach((row,i) => {
+      const r = result.results[i];
+      row.querySelector(".labReason")?.remove();
+      row.insertAdjacentHTML("beforeend", `<p class="labReason ${r.correct ? "right" : "wrong"}">${r.correct ? "Correct" : r.expected ? "Allow" : "Deny"} · ${esc(r.reason)}</p>`);
+    });
+    $("#labFeedback").innerHTML = `<h2>${result.correct} of ${answers.length} correct</h2><p>${result.passed ? next ? "Exercise complete." : "All exercises complete." : "Review the explanations and try again."}</p>${result.passed && next ? action("Next exercise","arrow-right","exercise",next.id) : ""}`;
+  };
+  clicks.retestFor = id => {
+    reviewId = id;
+    labMode = "review";
+    navigate("vapt");
+  };
+  function comparison() {
+    return `<div class="split"><form class="panel pad" id="compareForm">
+      ${block("Follow-up report","Compare a saved scanner report against findings from the same source in this workspace. No data will be imported.","layers")}
+      <label>Saved report · up to 10 MiB<input name="file" type="file" required></label>
+      <div class="formfoot">${submit("Compare report","layers")}</div></form>
+      <div class="panel pad" id="comparison" aria-live="polite">
+      ${block("Review changes","Matches use the asset, rule and location. A missing result alone cannot verify a fix.","clipboard-list")}</div></div>`;
+  }
+  forms.compareForm = async ({file}, form) => {
+    if (file.size > 10 * 1024 * 1024) throw Error("Report exceeds 10 MiB.");
+    const dest = $("#comparison");
+    dest.replaceChildren();
+    const {source, groups} = await api("compare",file);
+    if (!form.isConnected) return;
+    dest.innerHTML = `<h2>${esc(source)} · Comparison</h2>
+      ${stats(Object.entries(groups).map(([label,items]) => [label,items.length]))}
+      <p>Not observed means the asset was included but the finding was absent. Outside report means the asset was absent. Confirm coverage before recording a fix.</p>
+      ${Object.entries(groups).filter(([,items]) => items.length).map(([label,items]) =>
+        `<details><summary>${label} · ${items.length}</summary>
+        ${items.slice(0,50).map(f => `<div class="resultLine"><b>${esc(f.title)}</b><p>${esc(f.asset)} · ${esc(f.location)} · ${esc(f.severity)}</p>
+        ${f.status ? action(esc(f.status) + " · Retest","shield-check","retestFor",f.id) : ""}</div>`).join("")}
+        ${items.length > 50 ? "<p>Showing 50 entries. Use the CLI for the full list.</p>" : ""}</details>`).join("")}
+      ${btn("Import report","upload","import")}`;
+  };
+  function retests() {
+    const rows = app.data.findings;
+    if (!rows.length) return empty("No findings yet", "Import a report into this workspace to start a review.", btn("Import report","upload","import"));
+    const f = rows.find(item => item.id === reviewId) || rows[0];
+    const history = f.retests || [];
+    return `<div class="split"><form class="panel pad" id="retestForm">
+      ${block("Record a retest","Use a redacted reference to evidence you have already reviewed.","shield-check")}
+      <label>Finding<select id="reviewFinding" name="finding">${rows.map(item => `<option value="${item.id}" ${item === f ? "selected" : ""}>${esc(item.asset + " · " + item.title + " #" + item.id)}</option>`).join("")}</select></label>
+      <p>${severity(f.severity)} · ${esc(f.status)} · ${esc(f.source)}</p>
+      <p>${esc(f.advice || "Review the original report for remediation guidance.")}</p>
+      <label>Outcome<select name="outcome" required><option value="">Choose an outcome</option>
+      <option value="fixed">Fixed · Mark resolved</option><option value="persists">Persists · Mark open</option>
+      <option value="inconclusive">Inconclusive · Keep current status</option></select></label>
+      <label>Evidence or reference<textarea required name="evidence" maxlength="1200" rows="4" placeholder="Review date, build, evidence ID and observed result"></textarea></label>
+      <p class="notice">Entries are retained in HTML and JSON reports. Omit secrets and personal information.</p>
+      <div class="formfoot">${submit("Record retest")}</div></form>
+      <div class="panel pad">${block("Retest history",esc(f.asset) + " · #" + f.id,"history")}
+      ${history.slice().reverse().map(r => `<article class="resultLine"><b>${esc(r.outcome)} · ${esc(r.previous)} → ${esc(r.status)}</b><p>${esc(r.evidence)}</p><small>${time(r.time)}</small></article>`).join("") || "<p>No retests recorded for this finding.</p>"}
+      <div class="formfoot">${action("Rate with CVSS","gauge","scoreFor",f.id)}${action("Reports","file-text","nav","reports")}</div></div></div>`;
+  }
+  forms.retestForm = async (values, form) => {
+    const status = app.data.findings.find(f => f.id === values.finding).status;
+    await api("retest",{id: values.finding, evidence: values.evidence, outcome: values.outcome, status});
+    if (!form.isConnected) return;
+    const fresh = await api("state");
+    if (!form.isConnected) return;
+    app.data = fresh;
+    reviewId = values.finding;
+    draw();
+    toast("Retest recorded");
+  };
 
   function plan() {
     const p = app.data.plan.body || {
@@ -668,6 +789,14 @@ python -m cybrew agent ${location.origin} --system --follow</pre>
     }
   }
   function onInput(el) {
+    if (el.id === "reviewFinding") {
+      reviewId = el.value;
+      draw();
+    }
+    if (el.closest("#labForm")) {
+      $("#labFeedback").replaceChildren();
+      for (const note of document.querySelectorAll(".labReason")) note.remove();
+    }
     if (el.id === "vtKey") $("[data-act=vt]").disabled = !el.value.trim();
     if (el.id === "chosenFinding") {
       selected = el.value;
@@ -688,7 +817,7 @@ python -m cybrew agent ${location.origin} --system --follow</pre>
     }
   }
   return {
-    pages: { scan, malware, siem, score, plan, mindmap },
+    pages: { vapt, scan, malware, siem, score, plan, mindmap },
     clicks,
     forms,
     prepare,

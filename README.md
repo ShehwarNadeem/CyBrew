@@ -52,6 +52,7 @@ Choose **Create an account**, **Sign in**, or **Continue as guest**. Signed-in u
 
 | Workflow | What CyBrew provides |
 | --- | --- |
+| [VAPT Lab](docs/WORKFLOWS.md#vapt-lab) | Practice policy decisions, compare saved reports, record retest evidence and track reopened findings. |
 | Scan center | Check this computer's protection settings or review saved website headers, HAR files, application manifests, and firewall decisions. |
 | Malware scanner | Inspect local bytes using Windows AMSI or ClamAV. Opt in to a VirusTotal SHA-256 lookup without uploading the file. |
 | SIEM events | Enroll agents, collect selected logs, flag repeated alerts, and promote events to findings. |

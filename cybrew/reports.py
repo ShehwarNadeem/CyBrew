@@ -90,6 +90,12 @@ strong{{color:#006b60}}small{{font:13px monospace;color:#42516a}}ul{{list-style:
             )
         if f["note"]:
             parts.append(f"<p><strong>Analyst note</strong> {f['note']}</p>")
+        for entry in row.get("retests", []):
+            r = {k: escape(v) for k, v in entry.items()}
+            parts.append(
+                f"<p><strong>Retest · {r['outcome']}</strong> · {r['time']} · "
+                f"{r['previous']} → {r['status']}<br>{r['evidence']}</p>"
+            )
         parts.append("</article>")
     parts.append("<h2>Asset inventory</h2><ul>")
     for item in data["assets"]:

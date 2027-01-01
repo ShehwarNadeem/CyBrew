@@ -164,6 +164,56 @@ class Workspace(unittest.TestCase):
         self.assertEqual(self.command("overview")["severity"]["Medium"], 0)
         self.assertEqual(len(self.command("findings", "--query", "checked")), 1)
 
+    def test_compare(self):
+        file = SAMPLES / "zap.json"
+        diff = self.command("compare", file)["groups"]
+        self.assertEqual(len(diff["New"]), 2)
+        self.assertFalse(self.command("history"))
+        self.command("import", file)
+        diff = self.command("compare", file)["groups"]
+        self.assertEqual(len(diff["Repeated"]), 2)
+        self.assertFalse(diff["New"])
+        partial = json.loads(file.read_bytes())
+        partial["site"][0]["alerts"].pop()
+        later = self.root / "later.json"
+        later.write_text(json.dumps(partial), encoding="utf8")
+        diff = self.command("compare", later)["groups"]
+        self.assertEqual(len(diff["Not observed"]), 1)
+        partial["site"][0]["@host"] = "another.example.test"
+        later.write_text(json.dumps(partial), encoding="utf8")
+        diff = self.command("compare", later)["groups"]
+        self.assertEqual(len(diff["Outside report"]), 2)
+        self.assertEqual(len(diff["New"]), 1)
+        self.assertEqual(len(self.command("history")), 1)
+
+    def test_lab(self):
+        self.assertEqual(len(self.command("lab")), 4)
+        self.command("lab", "roles", "allow", code=2)
+        self.assertFalse(self.command("lab", "roles", *["deny"] * 4)["passed"])
+        self.assertTrue(self.command("lab", "roles", "deny", "allow", "allow", "deny")["passed"])
+        self.assertTrue(self.command("lab", "roles")[0]["completed"])
+        self.assertIsNone(self.command("-w", store.DEMO, "lab", "roles")[0]["completed"])
+        self.assertFalse(self.command("findings"))
+
+    def test_retests(self):
+        self.command("import", SAMPLES / "zap.json")
+        fid = self.command("findings")[0]["id"]
+        self.command("update", fid, "--note", "Original")
+        self.command("-w", store.DEMO, "retest", fid, "fixed", "--evidence", "QA", code=2)
+        self.command("retest", fid, "fixed", "--evidence", "  ", code=2)
+        for outcome, status in [("fixed", "Resolved"), ("inconclusive", "Resolved"),
+                                ("persists", "Open")]:
+            result = self.command("retest", fid, outcome, "--evidence", "<QA>")
+            self.assertEqual(result["status"], status)
+        f = self.command("show", fid)
+        self.assertEqual(f["note"], "Original")
+        self.assertEqual(len(f["retests"]), 3)
+        self.assertEqual(len(f["history"]), 3)
+        with store.connect(self.base) as db:
+            snap = store.snapshot(db, store.DEFAULT)
+        self.assertIn("&lt;QA&gt;", reports.render(snap, "html"))
+        self.assertIn("retests", reports.render(snap, "json"))
+
     def test_demo_is_separate(self):
         self.assertEqual(self.command("demo")["findings"], 60)
         self.command("-w", store.DEMO, "import", SAMPLES / "zap.json", code=2)

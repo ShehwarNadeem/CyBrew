@@ -1,8 +1,34 @@
-# Defensive workflows in CyBrew 0.2
+# Defensive workflows in CyBrew
 
 [User guide](GUIDE.md) · [Event agents](SIEM.md) · [Privacy](../SECURITY.md)
 
 Choose **My workspace** or create a project in the sidebar. Atlas Lab is fictional. The scan form shows the destination it will write to. The CLI commands here use the installed `cybrew` command from the source folder. Substitute `python -m cybrew` or `python CyBrew.pyz` if needed.
+
+## VAPT Lab
+
+Choose **Security → VAPT Lab**. The lab supports vulnerability assessment and penetration testing (VAPT) education and follow-up review. It works offline on fictional examples and saved reports. It never connects to a target.
+
+![CyBrew VAPT Lab practice view](vapt.png)
+
+1. **Practice** with four fictional policies covering roles, tenant isolation, logging privacy and release approval. Decide whether each example meets the policy. Check decisions for a score and per-row feedback. A perfect score records completion in the current workspace. Practice never creates findings.
+2. **Compare report** reads a supported saved report without importing it. The baseline is all findings from the same source in the workspace, including resolved ones. Identity uses asset, rule and location. Results show new and repeated entries, findings absent on included assets, and findings whose assets are outside this report. Coverage, naming or rule changes can explain a difference. Confirm evidence independently. The browser displays up to 50 entries per group. The CLI returns all matches.
+3. **Retest findings** opens an existing finding. Review the evidence and reference a redacted record such as a build ID and review note. Fixed marks it resolved. Persists marks it open. Inconclusive preserves status. Each submission appends a dated entry with the prior and resulting status. Keep secrets out of the text. These are reviewer decisions, with no automated proof of remediation.
+4. **Reports** includes retest history in new HTML and JSON exports. CSV retains its existing columns. Previously saved exports remain unchanged.
+
+Try these from a checkout. The first two commands are independent guest exercises. Use the same signed-in account for the rest. Replace NAME and FINDING_ID with your username and a finding ID from the list.
+
+```sh
+cybrew --guest lab roles
+cybrew --guest lab roles deny allow allow deny
+cybrew --user NAME workspaces --create Training
+cybrew --user NAME -w Training import examples/zap.json
+cybrew --user NAME -w Training compare examples/zap.json
+cybrew --user NAME -w Training findings
+cybrew --user NAME -w Training retest FINDING_ID inconclusive --evidence "QA-31 needs further review"
+cybrew --user NAME -w Training report -o training.html
+```
+
+CLI evidence may appear in terminal history. Use the GUI for sensitive project references.
 
 ## Scan center
 

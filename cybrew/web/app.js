@@ -56,6 +56,7 @@ const NAV = {
   assets: ["Assets", "boxes", "Asset inventory"],
   map: ["Asset map", "network"],
   reports: ["Reports", "file-text"],
+  vapt: ["VAPT Lab", "shield-half"],
   scan: ["Scan center", "radar"],
   malware: ["Malware scanner", "bug"],
   siem: ["SIEM events", "activity"],
@@ -261,7 +262,7 @@ function draw() {
  <aside>
  <button class="brand" data-act="nav" data-val="overview"><span class="logoMotion"><img src="mark.svg" alt="" width="40" height="40"></span><span>Cy<b>Brew</b></span></button>
  <button class="switch" data-act="workspaces"><span class="layers">${ic("layers", 17)}</span><b>${esc(data.workspace)}</b>${data.demo ? "<small>Demo</small>" : ""}${ic("chevrons-up-down", 15)}</button>
- <nav class="navMain"><h4>Workspace</h4>${nav(keys.slice(0, 5))}<h4>Security</h4>${nav(["scan", "malware", "siem", "score"])}<h4>Investigate</h4>${nav(["mindmap", "plan", "history", "headers", "hash"])}</nav>
+ <nav class="navMain"><h4>Workspace</h4>${nav(keys.slice(0, 5))}<h4>Security</h4>${nav(["scan", "vapt", "malware", "siem", "score"])}<h4>Investigate</h4>${nav(["mindmap", "plan", "history", "headers", "hash"])}</nav>
  <div class="spacer"></div>
  <nav class="extra"><button data-act="cli">${ic("square-terminal")}CLI guide ${ic("arrow-up-right", 15)}</button>
  <button data-act="about">${ic("circle-help")}About CyBrew</button></nav>
@@ -486,6 +487,7 @@ function detail(id) {
  <section class="advice"><b>Remediation</b><p>${esc(f.advice || "See the source report for guidance.")}</p></section>
  <div class="scoringRow"><div><b>${f.cvss ? (f.vector ? "CVSS 3.1" : "Source score") + " · " + f.cvss : "Unscored"}</b><small>${f.vector ? esc(f.vector) : "Calculate a CVSS 3.1 base score"}</small></div>${btn("Score", "gauge", "scoreFor", "", id)}</div>
  <details><summary>History (${f.history.length})</summary>${f.history.map(([t, s]) => `<p>${time(t)} · ${s}</p>`).join("")}</details>
+ <button class="btn" data-act="retestFor" data-val="${id}">${ic("shield-check",16)}Retest history (${f.retests?.length || 0})</button>
  <form id="edit" data-id="${id}">
  <label>Status<select name="status">${options(data.statuses, f.status)}</select></label>
  <label>Analyst note<textarea name="note" maxlength="2000" rows="3" placeholder="Document the decision or the next step…">${esc(f.note)}</textarea></label>
@@ -752,7 +754,9 @@ python -m cybrew findings --status Active
 python -m cybrew report -o review.html
 python -m cybrew scan system --asset Laptop
 python -m cybrew malware sample.txt
-python -m cybrew events</pre>
+python -m cybrew events
+python -m cybrew lab
+python -m cybrew retest --help</pre>
  <p>The CLI uses My workspace by default. To select the demo, put the workspace name before the command.</p>
  <pre>python -m cybrew -w "Atlas Lab" findings</pre>
  <p>Refresh the GUI after editing from a terminal.</p>`,

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from urllib.parse import unquote
 
-from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store
+from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store, vapt
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import render
 
@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            binary = {"/api/import": LIMIT, "/api/check": LIMIT, "/api/malware": malware.MAX_FILE}
+            binary = {"/api/compare": LIMIT, "/api/import": LIMIT, "/api/check": LIMIT, "/api/malware": malware.MAX_FILE}
             if self.headers.get("Transfer-Encoding") or not 0 <= length <= binary.get(
                 self.path, 512 * 1024 if self.path == "/api/document" else 256 * 1024
             ):
@@ -141,7 +141,14 @@ class Handler(BaseHTTPRequestHandler):
                     name = name or (last[0] if last else store.DEMO)
                 store.workspace(db, store.DEMO)
                 ws = store.workspace(db, name)
-                if self.path == "/api/score":
+                if self.path == "/api/compare":
+                    result = vapt.compare(db, ws, parse(raw))
+                elif self.path == "/api/lab":
+                    result = vapt.grade(db, ws, payload["exercise"], payload["answers"])
+                elif self.path == "/api/retest":
+                    result = vapt.retest(db, ws, payload["id"], payload["outcome"],
+                                         payload["evidence"], payload["status"])
+                elif self.path == "/api/score":
                     result = scoring.calculate(payload["vector"])
                 elif self.path == "/api/rate":
                     scoring.assign(db, ws, payload["id"], payload["vector"])
@@ -232,6 +239,7 @@ class Handler(BaseHTTPRequestHandler):
                         plan=planning.read(db, ws, "plan"),
                         mindmap=planning.read(db, ws, "mindmap"),
                         steps=planning.STEPS,
+                        exercises=vapt.catalog(db, ws),
                         vt=bool(os.environ.get("CYBREW_VT_KEY", "").strip()),
                     )
             return self.send(result)

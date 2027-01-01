@@ -25,6 +25,7 @@ flowchart LR
 | [ingest.py](../cybrew/ingest.py) | Detect input formats, normalize records, and review saved headers |
 | [store.py](../cybrew/store.py) | SQLite schema, workspace selection, deduplication, transactional imports, and snapshots |
 | [reports.py](../cybrew/reports.py) | Shared count definitions and portable exports |
+| [vapt.py](../cybrew/vapt.py) | Offline policy grading, saved evidence comparison and retest history |
 | [checks.py](../cybrew/checks.py) | Read-only system protection checks and local evidence reviews |
 | [malware.py](../cybrew/malware.py) | Antivirus adapters and explicit VirusTotal hash requests |
 | [scoring.py](../cybrew/scoring.py) | CVSS v3.1 base calculation, source ratings and analyst overrides |
@@ -40,6 +41,8 @@ The `workspaces` table stores names. `assets` stores observations by workspace, 
 A reader creates a `Batch` without writing to disk. Saving the batch records observations and inserts new findings in Open status. A match updates the observation fields and last-seen time while preserving the existing status, note, and first-seen timestamp. Multi-file CLI import commits only after all files succeed. See [format contracts](FORMATS.md) for mapping details.
 
 The browser computes charts from status history and paginates findings locally. Refresh after CLI changes. Plan and map writes check their document version. Avoid concurrent edits to a finding. The visible SIEM page polls the local process every ten seconds. Events live separately from the findings snapshot.
+
+Schema 4 adds lab completions and timestamped retests scoped to each workspace. Retest records and status changes commit together.
 
 Schema 3 adds the saved report library and recent workspace selection per account. Guests use separate in-memory connections.
 

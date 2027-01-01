@@ -938,3 +938,58 @@ h1, h2, h3, .stats b, .scanTiles b {
 .account.icon-btn { background: var(--tint); color: var(--mint); border: 1px solid var(--glimmer); border-radius: 50%; font-weight: 680; font-size: 12px; }
 .actions .local { max-width: 110px; overflow: hidden; }
 .library { margin-top: 22px; }
+
+.labMenu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--gap);
+}
+.labMenu button {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 7px;
+  color: var(--muted);
+  font-weight: 580;
+  border-radius: 9px;
+}
+.labMenu button:hover, .labMenu button[aria-pressed="true"] {
+  color: var(--mint);
+  background: var(--tint);
+}
+.labRow {
+  margin: 20px 0 0;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.labRow legend { font-weight: 560; padding: 0; }
+.labRow label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 8px 0 0;
+  padding: 7px 14px;
+  border: 1px solid var(--edge2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.labRow label:has(:checked) {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: var(--tint);
+}
+.labRow input { width: 15px; height: 15px; margin: 0; accent-color: var(--mint); }
+.labRow .right { color: var(--mint); }
+.labRow .wrong { color: var(--pink); }
+.policy > p { color: var(--text); font-size: 16px; line-height: 1.7; }
+#labFeedback:not(:empty) { border-top: 1px solid var(--edge); padding-top: 18px; margin-top: 18px; }
+#reviewFinding, #retestForm select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+  .labSplit { grid-template-columns: minmax(0,1fr); }
+  .labSplit .policy { grid-row: 1; }
+  .labTiles b { font-size: 14px; }
+  .labMenu button { font-size: 12px; padding: 7px; }
+}

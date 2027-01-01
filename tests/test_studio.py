@@ -47,7 +47,7 @@ class Scoring(unittest.TestCase):
                     "DROP TABLE documents; DROP TABLE ratings; DROP TABLE events; DROP TABLE agents; PRAGMA user_version=1;"
                 )
             with store.connect(base) as db:
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 4)
                 f = store.snapshot(db, store.DEFAULT)["findings"][0]
                 self.assertEqual(f["note"], "Retain this note")
                 self.assertEqual(f["status"], "Accepted")

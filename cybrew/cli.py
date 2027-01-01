@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store
+from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store, vapt
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import active, render, summary
 
@@ -99,6 +99,15 @@ def parser():
     collector.add_argument("--port", type=int, default=8877)
     collector.add_argument("--cert", type=Path)
     collector.add_argument("--key", type=Path)
+    compare = sub.add_parser("compare", help="Compare a saved report with workspace findings")
+    compare.add_argument("file", type=Path)
+    lab = sub.add_parser("lab", help="List offline VAPT exercises or grade a decision matrix")
+    lab.add_argument("exercise", nargs="?", choices=vapt.CASES)
+    lab.add_argument("answers", nargs="*", help="One allow or deny decision per row")
+    retest = sub.add_parser("retest", help="Record a finding retest from reviewed evidence")
+    retest.add_argument("id")
+    retest.add_argument("outcome", choices=vapt.OUTCOMES)
+    retest.add_argument("--evidence", required=True, help="Redacted reference or observation")
     for name in ("plan", "mindmap"):
         sub.add_parser(name, help="Read the workspace document")
     return p
@@ -146,6 +155,17 @@ def run(args, base):
                 store.workspace(db, args.create, create=True)
             return store.names(db)
         ws = store.workspace(db, store.DEMO if cmd == "demo" else args.workspace or store.DEFAULT)
+        if cmd == "compare":
+            return vapt.compare(db, ws, parse(read(args.file)))
+        if cmd == "lab":
+            if not args.answers:
+                return [c for c in vapt.catalog(db, ws)
+                        if not args.exercise or c["id"] == args.exercise]
+            if any(a not in ("allow", "deny") for a in args.answers):
+                raise ValueError("Use allow or deny for each decision.")
+            return vapt.grade(db, ws, args.exercise, [a == "allow" for a in args.answers])
+        if cmd == "retest":
+            return vapt.retest(db, ws, args.id, args.outcome, args.evidence)
         if cmd == "cvss":
             if bool(args.vector) == args.clear:
                 raise ValueError("Choose either a vector or --clear.")
@@ -312,7 +332,7 @@ def main(argv=None):
                 siem.collector(args.bind, args.port, args.cert, args.key, base)
                 return 0
             result = run(args, base)
-        if args.json or args.command in ("scan", "events", "plan", "mindmap", "malware"):
+        if args.json or args.command in ("compare", "lab", "retest", "scan", "events", "plan", "mindmap", "malware"):
             print(json.dumps(result, indent=None if args.json else 2))
         else:
             display(result)
