@@ -29,6 +29,11 @@ def parser():
     signup = sub.add_parser("signup", help="Create a local account")
     signup.add_argument("name")
     signup.add_argument("--adopt-existing", action="store_true", help="Use the pre-account database")
+    passwd = sub.add_parser("passwd", help="Change a local password or manage recovery")
+    passwd.add_argument("name")
+    mode = passwd.add_mutually_exclusive_group()
+    mode.add_argument("--reset", action="store_true", help="Use a saved recovery code")
+    mode.add_argument("--recovery", action="store_true", help="Generate a one-time recovery code")
     gui = sub.add_parser("gui", help="Open the local GUI (default)")
     gui.add_argument("--no-browser", action="store_true")
     gui.add_argument("--port", type=int, default=0, help="Use a fixed local port")
@@ -301,8 +306,28 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parser().parse_args(argv)
     try:
+        if args.command == "passwd":
+            sessions = accounts.Sessions(store.home())
+            fields = {"username": args.name}
+            session = None
+            if args.reset:
+                fields["code"] = getpass.getpass("Recovery code: ").strip()
+            else:
+                fields["current"] = getpass.getpass("Current password: ")
+                token = sessions.start("login", dict(fields, password=fields["current"]))
+                session = sessions.get(token)
+                if args.recovery:
+                    result = sessions.credentials("recovery", fields, session)
+                    print("Save this one-time recovery code privately:", result["code"])
+                    return 0
+            fields["password"] = getpass.getpass("New password (8–256 characters): ")
+            if getpass.getpass("Repeat password: ") != fields["password"]:
+                raise ValueError("Passwords do not match.")
+            sessions.credentials("reset" if args.reset else "password", fields, session)
+            print("Password updated. Sign in again and generate a new recovery code.")
+            return 0
         if args.command == "signup":
-            password = getpass.getpass("New password (15–256 characters): ")
+            password = getpass.getpass("New password (8–256 characters): ")
             if getpass.getpass("Repeat password: ") != password:
                 raise ValueError("Passwords do not match.")
             accounts.authenticate(store.home(), args.name, password, create=True,

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.5.0 · Account settings
+
+- Add a photo or choose from eight illustrated avatars. Edit your display name, email, role and organization.
+- Change passwords and prepare a one-time offline recovery code from the GUI or CLI. Passwords now accept 8–256 characters.
+- Read the [account guide](docs/GUIDE.md#profile-and-password) before you need to reset a forgotten password.
+
 ## 0.4.1 · Sidebar
 
 Simplified the creator credit and added a GitHub icon that opens the CyBrew repository in a new tab. The version remains available in About CyBrew.

@@ -186,6 +186,17 @@ class Workspace(unittest.TestCase):
         self.assertEqual(len(diff["New"]), 1)
         self.assertEqual(len(self.command("history")), 1)
 
+    def test_cli_password(self):
+        out = io.StringIO()
+        with redirect_stdout(out), patch("getpass.getpass", return_value=self.secret):
+            self.assertEqual(cli.main(["passwd", "tester", "--recovery"]), 0)
+        code = out.getvalue().strip().split()[-1]
+        with redirect_stdout(out), patch("getpass.getpass", side_effect=[code, "password", "password"]):
+            self.assertEqual(cli.main(["passwd", "tester", "--reset"]), 0)
+        with redirect_stdout(out), patch("getpass.getpass", side_effect=["password", self.secret, self.secret]):
+            self.assertEqual(cli.main(["passwd", "tester"]), 0)
+        self.assertIn(store.DEFAULT, self.command("workspaces"))
+
     def test_lab(self):
         self.assertEqual(len(self.command("lab")), 4)
         self.command("lab", "roles", "allow", code=2)

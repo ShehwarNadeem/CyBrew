@@ -114,3 +114,40 @@ class LocalServer(unittest.TestCase):
         self.s.sessions.get(guest).expires = 0
         self.s.sessions.expire()
         self.assertEqual(self.call("/api/state", **headers)[0], 401)
+
+    def test_profile_and_recovery(self):
+        # Isolate failed sign-in attempts from other boundary tests.
+        self.s.sessions.failures.clear()
+        self.addCleanup(self.s.sessions.failures.clear)
+        def request(route, session="", expected=200, **fields):
+            code, raw = self.call("/api/" + route, json.dumps(fields), **{"X-Session": session})
+            self.assertEqual(code, expected, raw)
+            return json.loads(raw)
+
+        user = "profile-test"
+        original = "12345678"
+        request("register", expected=400, username=user, password="1234567")
+        token = request("register", username=user, password=original)["session"]
+        second = request("login", username=user, password=original)["session"]
+        fields = dict(avatar="avatar4.svg", email="sample@example.test",
+                      name="Display", role="Reviewer", organization="Lab")
+        request("profile", self.session, expected=400, **fields)
+        for change in [dict(email="bad@"), dict(avatar="https://example.test/photo"),
+                       dict(avatar="data:image/png;base64,bad"), dict(role="x"*81)]:
+            request("profile", token, expected=400, **(fields | change))
+        request("profile", token, **fields)
+        self.assertEqual(request("state", second)["profile"]["name"], "Display")
+        self.assertEqual(request("state", self.session)["profile"], {})
+        request("password", token, expected=400, current="incorrect", password="abcdefgh")
+        request("password", token, current=original, password="abcdefgh")
+        for revoked in (token, second):
+            request("state", revoked, expected=401)
+        token = request("login", username=user, password="abcdefgh")["session"]
+        first = request("recovery", token, current="abcdefgh")["code"]
+        code = request("recovery", token, current="abcdefgh")["code"]
+        request("reset", expected=400, username=user, code=first, password=original)
+        request("reset", username=user, code=code, password=original)
+        request("state", token, expected=401)
+        request("reset", expected=400, username=user, code=code, password="abcdefgh")
+        again = request("login", username=user, password=original)["session"]
+        self.assertEqual(request("state", again)["profile"], dict(fields, hasCode=False))

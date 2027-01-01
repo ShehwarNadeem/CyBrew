@@ -1,0 +1,85 @@
+.account.icon-btn { overflow: hidden; flex-shrink: 0; }
+.account img, #portrait img, .portraits img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.local > span { overflow: hidden; text-overflow: ellipsis; }
+.accessLinks, .profileTabs, .identity, .photoTools, .accountFooter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.accessLinks { flex-wrap: wrap; justify-content: space-between; gap: 0; }
+.accessLinks .altAccess { width: auto; font-size: 13px; }
+.profileTabs {
+  padding: 4px;
+  background: var(--quiet);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  gap: 4px;
+}
+.profileTabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 8px;
+  font-weight: 580;
+  color: var(--muted);
+}
+.profileTabs button[aria-pressed=true] { background: var(--tint); color: var(--mint); }
+.identity { margin: 22px 0 16px; gap: 16px; }
+.identity strong { font: 740 18px Manrope, sans-serif; }
+.identity small { display: block; margin: 3px 0 8px; }
+#portrait {
+  display: grid;
+  place-items: center;
+  flex: 0 0 76px;
+  height: 76px;
+  background: var(--tint);
+  border: 1px solid var(--glimmer);
+  border-radius: 50%;
+  font: 700 22px Manrope, sans-serif;
+  color: var(--mint);
+}
+.photoTools { flex-wrap: wrap; gap: 5px 16px; }
+.photoTools .link:last-child { color: var(--muted); }
+.portraits {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+  margin: 14px 0 7px;
+}
+.portraits button {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 2px;
+}
+.portraits button:hover { border-color: var(--glimmer); }
+.portraits button[aria-pressed=true] { border-color: var(--mint); }
+.profileFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.profileFields label:not(.input) { margin: 0; }
+#profileForm p, #securityPanel p { font-size: 13px; margin: 12px 0; }
+#profileForm .formfoot { margin-top: 14px; }
+.accountFooter, #makeCode { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--edge); }
+.accountFooter { justify-content: space-between; }
+#changePassword { margin-top: 20px; }
+#makeCode button { margin-top: 14px; }
+#recoveryCode { font-family: monospace; font-size: 14px; }
+@media (max-width: 490px) {
+  .profileFields { grid-template-columns: 1fr; }
+  .portraits { grid-template-columns: repeat(4, 48px); justify-content: space-between; }
+  .identity { gap: 10px; }
+  #portrait { flex-basis: 60px; height: 60px; }
+}

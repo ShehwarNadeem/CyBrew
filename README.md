@@ -44,7 +44,7 @@ The GUI opens a local browser tab. Keep its terminal open while working. Press *
 
 ## Accounts and temporary sessions
 
-Choose **Create an account**, **Sign in**, or **Continue as guest**. Signed-in users can return to their workspaces and download previous exports under **Reports → Saved reports**. Use the initials in the top bar to sign out. Guest data stays in memory and disappears when the session ends. Download anything you want to keep.
+Choose **Create an account**, **Sign in**, or **Continue as guest**. Signed-in users can return to their workspaces and download previous exports under **Reports → Saved reports**. Select your profile picture or initials in the top bar to edit your profile, change your password, prepare a recovery code or sign out. [Set up offline recovery](docs/GUIDE.md#profile-and-password). Guest data stays in memory and disappears when the session ends. Download anything you want to keep.
 
 **Upgrading from 0.2.x?** Back up the data folder first. From the source folder on Windows, run `py -3 -m cybrew signup NAME --adopt-existing` with your chosen username **before** creating an account in the GUI. This links the existing database to one new local account. [Account guide and portable commands](docs/GUIDE.md#accounts).
 
@@ -99,4 +99,4 @@ Use **Rate** beside a finding to assign a CVSS vector. Select the appearance ico
 
 **Muhammad Shehwar Nadeem** created CyBrew and leads the project. Copyright © 2027 Muhammad Shehwar Nadeem. CyBrew's original code and documentation are available under the [MIT License](LICENSE).
 
-The UI bundles Manrope, Geist, Geist Mono and Phosphor Icons for offline use. See [acknowledgments and licenses](AUTHORS.md). CyBrew is an independent project.
+The UI includes eight illustrated Personas avatars by Draftbit via DiceBear (CC BY 4.0). It bundles Manrope, Geist, Geist Mono and Phosphor Icons for offline use. See [acknowledgments and licenses](AUTHORS.md). CyBrew is an independent project.

@@ -1,3 +1,4 @@
+import { accountUI } from "./profile.js";
 import { createStudio } from "./studio.js";
 // All scanner-controlled strings are escaped at the HTML boundary.
 const $ = (s, el = document) => el.querySelector(s);
@@ -162,23 +163,29 @@ function resetSession() {
   location.reload();
 }
 
+const account = accountUI({$, api, dialog, modal, esc, ic, btn, toast, fail, resetSession, state: () => data});
 let legacy = false;
-function welcome(register = false) {
+function welcome(register = false, reset = false) {
+  const fresh = register || reset;
   document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   document.title = "Account · CyBrew";
   app.innerHTML = `<div class="gate"><section class="access">
     <div class="brand"><span class="logoMotion"><img src="mark.svg" alt="" width="44" height="44"></span><span>Cy<b>Brew</b></span></div>
-    <h1>${register ? "Create your account" : "Sign in to CyBrew"}</h1>
-    <p>${register ? "Save workspaces and reports on this computer." : "Open your local workspaces and saved reports."}</p>
+    <h1>${reset ? "Reset password" : register ? "Create your account" : "Sign in to CyBrew"}</h1>
+    <p>${reset ? "Enter the one-time code you saved in Account settings → Security." : register ? "Save workspaces and reports on this computer." : "Open your local workspaces and saved reports."}</p>
     ${legacy ? '<details><summary>Upgrading from an earlier CyBrew?</summary>To keep your existing workspaces, create your account in a terminal first. Replace NAME with your username.<pre>cybrew signup NAME --adopt-existing</pre>Then sign in here. Other accounts start empty.</details>' : ""}
-    <form id="access" data-mode="${register ? "register" : "login"}">
+    <form id="access" data-mode="${reset ? "reset" : register ? "register" : "login"}">
       <label>Username<input required name="username" autocomplete="username" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="Your username"></label>
-      <label>Password<input required type="password" name="password" autocomplete="${register ? "new" : "current"}-password" placeholder="${register ? "At least 15 characters" : "Your password"}"></label>
-      ${register ? '<label>Confirm password<input required type="password" name="confirm" autocomplete="new-password"></label>' : ""}
+      ${reset ? '<label>Recovery code<input name="code" required autocomplete="off" spellcheck="false"></label>' : ""}
+      <label>${reset ? "New password" : "Password"}<input required type="password" minlength="8" name="password" autocomplete="${fresh ? "new" : "current"}-password" placeholder="${fresh ? "At least 8 characters" : "Your password"}"></label>
+      ${fresh ? '<label>Confirm password<input required type="password" name="confirm" autocomplete="new-password"></label>' : ""}
       <div role="alert" id="authError"></div>
-      <button class="btn primary">${register ? "Create account" : "Sign in"} ${ic("arrow-up-right")}</button>
+      <button class="btn primary">${reset ? "Reset password" : register ? "Create account" : "Sign in"} ${ic("arrow-up-right")}</button>
     </form>
-    <button class="altAccess" data-act="${register ? "signin" : "signup"}">${register ? "Already registered? Sign in" : "Create an account"}</button>
+    <div class="accessLinks">
+      <button class="altAccess" data-act="${fresh ? "signin" : "signup"}">${fresh ? "Back to sign in" : "Create an account"}</button>
+      ${fresh ? "" : '<button class="altAccess" data-act="forgot">Forgot password?</button>'}
+    </div>
     <div class="guestChoice"><button class="btn" data-act="guest">Continue as guest</button>
     <small>Guest work is temporary. Download reports before leaving.</small></div>
     </section></div>`;
@@ -189,8 +196,14 @@ async function enter(mode, values = {}) {
   if (card.inert) return;
   card.inert = true;
   try {
-    if (mode === "register" && values.password !== values.confirm)
+    if (["register","reset"].includes(mode) && values.password !== values.confirm)
       throw Error("Passwords do not match.");
+    if (mode === "reset") {
+      await api("reset",{username: values.username,code: values.code.trim(),password: values.password});
+      welcome();
+      toast("Password reset. Sign in and generate a new recovery code.");
+      return;
+    }
     const result = await api(mode, {username: values.username, password: values.password});
     sessionStorage.setItem("session", result.session);
     data = await api("state");
@@ -273,7 +286,7 @@ function draw() {
  <div class="body">
  <header><div class="row crumbs">${iconBtn("panel-left", "Toggle navigation", "menu")}<span class="divider"></span><span>Workspace</span>${ic("chevron-right", 14)}<b>${label}</b></div>
  <div class="row actions"><button class="search" data-act="search" aria-label="Search workspace">${ic("search", 16)}<span>Search workspace</span><kbd>Ctrl K</kbd></button>
- <span class="divider"></span><span class="local"><i></i>${esc(data.username || "Guest")}</span><button class="icon-btn account" data-act="account" title="Account and sign out" aria-label="Account and sign out">${esc(data.username.slice(0,2).toUpperCase() || "G")}</button>${studio.themeButton()}${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
+ <span class="divider"></span>${account.header()}${studio.themeButton()}${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
  <main><div class="heading"><div><h1>${title || label}</h1><p>${captions[page]}</p></div><div class="row">${actions[page] || ""}</div></div>
  <div id="content">${{ overview, findings, assets, map, reports, history: imports, headers, hash, ...studio.pages }[page]()}</div></main></div>`;
   studio.afterDraw();
@@ -661,10 +674,10 @@ async function click(action, val) {
     case "signup": return welcome(true);
     case "signin": return welcome();
     case "guest": return enter("guest");
-    case "account":
-      return dialog(data.username ? "Local account" : "Guest session",
-        `<h2>${esc(data.username || "Guest")}</h2><p>${data.username ? "Your workspaces and saved reports will be here when you sign back in." : "Ending this session deletes all guest work. Download any reports you need first."}</p>
-        ${btn("Reports","file-text","nav","","reports")} ${btn(data.username ? "Sign out" : "End guest session","x","logout","primary")}`);
+    case "forgot": return welcome(false, true);
+    case "account": return account.open();
+    case "accountTab": return account.tab(val);
+    case "copyRecovery": return account.copy();
     case "logout":
       await api("logout");
       return resetSession();
@@ -771,7 +784,7 @@ python -m cybrew retest --help</pre>
  <p>Created by <b>${esc(data.author)}</b> · MIT License</p>
  <p>CyBrew organizes saved security reports, tracks remediation, and connects findings to assets. Workspaces use local SQLite. Optional VirusTotal lookups send only a digest and your API key. Agents send the events you select to your configured collector. Atlas Lab contains fictional demo data.</p>
  <p>Use only evidence you have permission to review. Confirm findings with the asset owner.</p>
- <p>Phosphor Icons · Manrope · Geist &amp; Geist Mono</p>
+ <p>Phosphor Icons · Manrope · Geist &amp; Geist Mono · <a href="https://www.dicebear.com/styles/personas/" target="_blank" rel="noopener noreferrer">Personas by Draftbit via DiceBear</a> (CC BY 4.0)</p>
  <a href="${repository}" target="_blank" rel="noopener noreferrer">GitHub & documentation ↗</a>`,
       );
   }
@@ -779,6 +792,7 @@ python -m cybrew retest --help</pre>
 async function submit(form) {
   const values = Object.fromEntries(new FormData(form));
   if (form.id === "access") return enter(form.dataset.mode, values);
+  if (account.forms[form.id]) return account.forms[form.id](values, form);
   if (studio.forms[form.id]) return studio.forms[form.id](values, form);
   if (form.id === "hash") {
     const { file, algo, expect } = values;
@@ -889,6 +903,10 @@ try {
   if (!sessionStorage.getItem("session")) {
     legacy = (await api("setup")).legacy;
     welcome();
+    if (sessionStorage.getItem("passwordChanged")) {
+      sessionStorage.removeItem("passwordChanged");
+      toast("Password changed. Sign in again.");
+    }
   } else {
     data = await api("state", {}, sessionStorage.getItem("workspace") || "");
     draw();

@@ -14,6 +14,9 @@ from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import render
 
 STATIC = {
+    **{name: "image/svg+xml" for name in accounts.PRESETS},
+    "profile.js": "text/javascript; charset=utf-8",
+    "profile.css": "text/css; charset=utf-8",
     "index.html": "text/html; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
@@ -71,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
             "font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         )
         if filename:
@@ -116,6 +119,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise TypeError("Expected a JSON object.")
             if self.path == "/api/setup":
                 return self.send({"legacy": accounts.legacy_available(srv.sessions.root)})
+            if self.path == "/api/reset":
+                return self.send(srv.sessions.credentials("reset", payload))
             if self.path in ("/api/login", "/api/register", "/api/guest"):
                 token = srv.sessions.start(self.path[5:], payload)
                 return self.send({"session": token})
@@ -123,6 +128,12 @@ class Handler(BaseHTTPRequestHandler):
             session = srv.sessions.get(token, renew=self.path not in ("/api/events", "/api/session"))
             if not session:
                 return self.send({"error": "Session ended. Sign in again."}, code=401)
+            if self.path == "/api/profile":
+                return self.send(accounts.profile(srv.sessions.root, session, payload))
+            if self.path in ("/api/password", "/api/recovery"):
+                if not session.username:
+                    raise ValueError("Sign in to manage your password.")
+                return self.send(srv.sessions.credentials(self.path[5:], payload, session))
             if self.path == "/api/session":
                 return self.send({"ok": True})
             if self.path == "/api/logout":
@@ -226,6 +237,7 @@ class Handler(BaseHTTPRequestHandler):
                         store.snapshot(db, ws),
                         workspaces=store.names(db),
                         username=session.username,
+                        profile=accounts.profile(srv.sessions.root, session),
                         savedReports=[dict(r) for r in db.execute(
                             "SELECT id,ws,created,format FROM reports ORDER BY id DESC"
                         )],

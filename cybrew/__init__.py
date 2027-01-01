@@ -1,4 +1,4 @@
 """CyBrew by Muhammad Shehwar Nadeem."""
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 AUTHOR = "Muhammad Shehwar Nadeem"

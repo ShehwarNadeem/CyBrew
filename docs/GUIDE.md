@@ -37,7 +37,7 @@ In the commands below, substitute `python3 -m cybrew`, `py -3 -m cybrew`, the pa
 
 ## Accounts
 
-Choose **Create an account** in the local browser or run `cybrew signup analyst`. Use a 3–32 character username with English letters, numbers, underscores, dots or hyphens. Sign-in ignores username capitalization. Choose a unique password of 15–256 characters and store it safely. Password recovery and cloud synchronization are unavailable.
+Choose **Create an account** in the local browser or run `cybrew signup analyst`. Use a 3–32 character username with English letters, numbers, underscores, dots or hyphens. Sign-in ignores username capitalization. Choose a unique password of 8–256 characters and store it safely. Accounts are local to the data directory. Set up a recovery code while you can sign in.
 
 For an upgrade, stop previous CyBrew processes and [back up the entire data folder](../SECURITY.md). From your own OS account, choose one command below and replace NAME with a **new** username. This claims the original database in place once. Other local accounts remain separate. If you have already created a blank account, choose a different username to adopt the older data. Existing downloads stay where you saved them.
 
@@ -47,11 +47,31 @@ python3 CyBrew.pyz signup NAME --adopt-existing
 cybrew signup NAME --adopt-existing
 ```
 
-Use the initials in the header to sign out. Each signed-in HTML, CSV or JSON export also saves an exact copy under **Reports → Saved reports**, across all your workspaces. Earlier snapshots retain the notes and findings as they were at export. Refresh after CLI exports. Copies accumulate over time, so monitor disk space.
+Select the profile picture or initials in the header to sign out. Each signed-in HTML, CSV or JSON export also saves an exact copy under **Reports → Saved reports**, across all your workspaces. Earlier snapshots retain the notes and findings as they were at export. Refresh after CLI exports. Copies accumulate over time, so monitor disk space.
 
 **Continue as guest** creates a temporary in-memory session. Download reports before ending it through the G button. Sign-out, server shutdown or an hour without a workbench request ends the session. Closing a tab alone may leave a session active until expiry. Downloaded files remain on disk.
 
 The CLI prompts for your username and password per command. Use `cybrew --user analyst overview` to specify the account or `cybrew --guest demo` to work temporarily. Each guest command starts fresh. For multi-step workflows sign in to the same account each time. The GUI presents its own sign-in screen. Agents authenticate with their enrollment token.
+
+## Profile and password
+
+Open **Account settings** from the top bar. On **Profile**, edit the display name, email address, role and organization. Select one of eight avatars, use initials, or upload a JPEG, PNG or WebP up to 5 MiB. CyBrew center-crops it to a 192 × 192 PNG thumbnail in the browser. Preview the result and select **Save profile**. Your original sign-in username stays the same. Role is a descriptive field and grants no permissions. Email is optional and unverified.
+
+![CyBrew profile settings with eight local avatar choices](profile.png)
+
+**Before you lose access**, open **Security**, enter the current password in **Offline recovery** and select **Generate recovery code**. Store the code in a private place outside CyBrew. It is shown once. Replacing it invalidates the previous one.
+
+- To change a known password, enter the current password and the new one twice under **Change password**.
+- To reset a forgotten password, select **Forgot password?** at sign-in. Enter your username, the previously saved code and the new password twice. CyBrew has no email reset service. Without the password or a saved recovery code, in-app recovery is unavailable.
+- Both operations end existing browser sessions and invalidate the recovery code. Sign back in and prepare a new code. Your workspaces and saved reports remain linked to the same account.
+
+The CLI also supports these commands. Substitute your username for NAME. Passwords and recovery codes are entered at hidden prompts. Generate a code only in a private terminal because the new code is printed.
+
+```sh
+cybrew passwd NAME --recovery
+cybrew passwd NAME
+cybrew passwd NAME --reset
+```
 
 ## A first review in the GUI
 
