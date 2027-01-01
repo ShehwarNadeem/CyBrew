@@ -67,7 +67,7 @@ class Batch:
         self.assets[name] = clean(detail, 600) or self.assets.get(name, "")
         return name
 
-    def add(self, asset, rule, title, severity, location="", advice=""):
+    def add(self, asset, rule, title, severity, location="", advice="", numeric=None):
         asset = self.asset(asset)
         title = clean(title)
         if not title:
@@ -81,6 +81,8 @@ class Batch:
             "advice": clean(advice, 1500),
         }
         self.charge(sum(map(len, record.values())))
+        if numeric is not None and 0 <= float(numeric) <= 10:
+            record["numeric"] = float(numeric)
         self.findings.append(record)
 
 
@@ -136,6 +138,7 @@ def sarif(data):
                 severity,
                 f"Line {line}" if line else "",
                 plain(rule.get("help", {}).get("text")),
+                numeric=score,
             )
     return b
 
@@ -243,6 +246,7 @@ def xml_report(text):
                 score_level(result.findtext("severity")),
                 result.findtext("port"),
                 plain(result.findtext("nvt/solution") or result.findtext("solution")),
+                numeric=result.findtext("severity"),
             )
         return b
     raise ValueError("Expected Nmap or Greenbone XML.")

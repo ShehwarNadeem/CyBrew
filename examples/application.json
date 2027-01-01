@@ -1,0 +1,7 @@
+{
+  "name": "example-app",
+  "dependencies": {
+    "fictional-library": "*",
+    "fictional-runtime": "1.0.0"
+  }
+}

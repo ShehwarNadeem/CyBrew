@@ -139,6 +139,7 @@ class Workspace(unittest.TestCase):
             file
             for file in SAMPLES.iterdir()
             if file.suffix in (".xml", ".sarif", ".json", ".jsonl")
+            and file.name not in ("events.jsonl", "application.json")
         ]
         logs = self.command("import", *files)
         self.assertEqual(sum(x["added"] for x in logs), 7)

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from . import scoring
 from .ingest import LEVELS, STATUSES, clean
 
 DEFAULT = "My workspace"
@@ -27,6 +28,17 @@ CREATE TABLE IF NOT EXISTS changes(
     ws TEXT, id TEXT, time TEXT, status TEXT);
 CREATE INDEX IF NOT EXISTS changes_ws ON changes(ws,id);
 CREATE INDEX IF NOT EXISTS imports_ws ON imports(ws,time);
+CREATE TABLE IF NOT EXISTS ratings(
+    ws TEXT, id TEXT, origin TEXT, score REAL, vector TEXT, PRIMARY KEY(ws,id,origin));
+CREATE TABLE IF NOT EXISTS documents(
+    ws TEXT, kind TEXT, body TEXT, version INTEGER, PRIMARY KEY(ws,kind));
+CREATE TABLE IF NOT EXISTS agents(
+    id TEXT PRIMARY KEY, ws TEXT, name TEXT, digest TEXT UNIQUE, last_seen TEXT, UNIQUE(ws,name));
+CREATE TABLE IF NOT EXISTS events(
+    id INTEGER PRIMARY KEY, ws TEXT, agent TEXT, uid TEXT, received TEXT, occurred TEXT,
+    source TEXT, severity TEXT, message TEXT, acknowledged INTEGER DEFAULT 0, UNIQUE(agent,uid));
+CREATE INDEX IF NOT EXISTS event_workspace ON events(ws,id);
+CREATE INDEX IF NOT EXISTS event_agent ON events(agent,received);
 """
 
 
@@ -56,11 +68,11 @@ def connect(base=None):
     db = sqlite3.connect(directory / "cybrew.sqlite3", timeout=10)
     db.row_factory = sqlite3.Row
     try:
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+        if db.execute("PRAGMA user_version").fetchone()[0] < 2:
             db.executescript(SCHEMA)
             with db:
                 db.execute("INSERT OR IGNORE INTO workspaces VALUES (?)", (DEFAULT,))
-                db.execute("PRAGMA user_version=1")
+                db.execute("PRAGMA user_version=2")
         with db:
             yield db
     finally:
@@ -107,6 +119,13 @@ def save(db, ws, batch, filename, *, sample_time=None):
     added = 0
     for item in batch.findings:
         fid = fingerprint(batch.source, item)
+        if item.get("numeric") is not None:
+            db.execute(
+                "INSERT OR REPLACE INTO ratings VALUES(?,?,?,?,?)",
+                (ws, fid, "Imported", item["numeric"], ""),
+            )
+        else:
+            db.execute("DELETE FROM ratings WHERE ws=? AND id=? AND origin='Imported'", (ws, fid))
         result = db.execute(
             """INSERT OR IGNORE INTO findings
             VALUES (:ws,:id,:source,:asset,:rule,:title,:severity,:location,:advice,
@@ -183,6 +202,7 @@ def snapshot(db, ws):
         findings[f["id"]] = f
         if f["status"] in STATUSES[:2]:
             assets[f["asset"]]["active"] += 1
+    scoring.annotate(db, ws, findings)
     for row in db.execute("SELECT id,time,status FROM changes WHERE ws=? ORDER BY rowid", (ws,)):
         findings[row["id"]]["history"].append([row["time"], row["status"]])
     imports = db.execute(

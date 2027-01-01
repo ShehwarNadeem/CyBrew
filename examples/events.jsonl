@@ -1,0 +1,3 @@
+{"id":"test-1","source":"Endpoint protection","severity":"High","message":"Fictional threat quarantined on demo laptop"}
+{"id":"test-2","source":"System","severity":"Medium","message":"Test backup job delayed"}
+{"id":"test-3","source":"System","severity":"Info","message":"Test update completed"}

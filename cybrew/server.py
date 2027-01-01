@@ -1,6 +1,7 @@
 """Serve the bundled UI over a loopback-only, per-process session."""
 
 import json
+import os
 import secrets
 import sqlite3
 import webbrowser
@@ -8,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from urllib.parse import unquote
 
-from . import AUTHOR, __version__, store
+from . import AUTHOR, __version__, checks, malware, planning, scoring, siem, store
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import render
 
@@ -16,6 +17,9 @@ STATIC = {
     "index.html": "text/html; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
+    "studio.css": "text/css; charset=utf-8",
+    "studio.js": "text/javascript; charset=utf-8",
+    "space.woff2": "font/woff2",
     "icons.svg": "image/svg+xml",
     "mark.svg": "image/svg+xml",
     "inter.woff2": "font/woff2",
@@ -82,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         srv = self.server
+        if self.path == siem.ENDPOINT:
+            return siem.receive(self)
         if (
             self.headers.get("Host") != srv.host
             or self.headers.get("Origin") != f"http://{srv.host}"
@@ -94,20 +100,54 @@ class Handler(BaseHTTPRequestHandler):
             )
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if self.headers.get("Transfer-Encoding") or not 0 <= length <= (
-                LIMIT if self.path == "/api/import" else 256 * 1024
+            binary = {"/api/import": LIMIT, "/api/check": LIMIT, "/api/malware": malware.MAX_FILE}
+            if self.headers.get("Transfer-Encoding") or not 0 <= length <= binary.get(
+                self.path, 512 * 1024 if self.path == "/api/document" else 256 * 1024
             ):
                 return self.send({"error": "Upload exceeds the size limit."}, code=413)
             raw = self.rfile.read(length)
             if len(raw) != length:
                 raise ValueError("Incomplete upload.")
-            payload = {} if self.path == "/api/import" else json.loads(raw or b"{}")
+            payload = {} if self.path in binary else json.loads(raw or b"{}")
             if not isinstance(payload, dict):
                 raise TypeError("Expected a JSON object.")
             with store.connect(srv.base) as db:
                 name = unquote(self.headers.get("X-Workspace", "")) or srv.initial
                 ws = store.workspace(db, name)
-                if self.path == "/api/create":
+                if self.path == "/api/score":
+                    result = scoring.calculate(payload["vector"])
+                elif self.path == "/api/rate":
+                    scoring.assign(db, ws, payload["id"], payload["vector"])
+                    result = {"saved": True}
+                elif self.path == "/api/document":
+                    kind = payload["kind"]
+                    result = planning.save(
+                        db, "" if kind == "theme" else ws, kind, payload["body"], payload["version"]
+                    )
+                elif self.path == "/api/enroll":
+                    result = siem.enroll(db, ws, payload["name"])
+                elif self.path == "/api/revoke":
+                    result = siem.revoke(db, ws, payload["agent"])
+                elif self.path == "/api/events":
+                    result = siem.feed(db, ws, **payload)
+                elif self.path == "/api/triage":
+                    result = siem.triage(db, ws, payload["id"], payload.get("promote", False))
+                elif self.path == "/api/malware":
+                    result = malware.inspect(raw)
+                elif self.path == "/api/virustotal":
+                    result = malware.lookup(payload["sha256"], payload.get("key", ""))
+                elif self.path == "/api/check":
+                    kind = self.headers.get("X-Check")
+                    batch, details = checks.check(
+                        kind, unquote(self.headers.get("X-Asset", "")), raw
+                    )
+                    result = {
+                        "log": store.save(db, ws, batch, "Local " + kind + " review"),
+                        "details": details,
+                        "asset": next(iter(batch.assets)),
+                        "records": batch.findings,
+                    }
+                elif self.path == "/api/create":
                     name = store.workspace_name(payload["name"])
                     if name.casefold() in {n.casefold() for n in store.names(db)}:
                         raise ValueError("Workspace already exists.")
@@ -145,9 +185,21 @@ class Handler(BaseHTTPRequestHandler):
                         statuses=STATUSES,
                         author=AUTHOR,
                         version=__version__,
+                        preferences=planning.read(db, "", "theme"),
+                        plan=planning.read(db, ws, "plan"),
+                        mindmap=planning.read(db, ws, "mindmap"),
+                        steps=planning.STEPS,
+                        vt=bool(os.environ.get("CYBREW_VT_KEY", "").strip()),
                     )
             return self.send(result)
-        except (KeyError, TypeError, UnicodeError, RecursionError, json.JSONDecodeError):
+        except (
+            KeyError,
+            TypeError,
+            UnicodeError,
+            RecursionError,
+            OverflowError,
+            json.JSONDecodeError,
+        ):
             return self.send({"error": "Invalid request."}, code=400)
         except ValueError as exc:
             return self.send({"error": str(exc)[:200]}, code=400)

@@ -1,3 +1,4 @@
+import { createStudio } from "./studio.js";
 // All scanner-controlled strings are escaped at the HTML boundary.
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app"),
@@ -55,6 +56,12 @@ const NAV = {
   assets: ["Assets", "boxes", "Asset inventory"],
   map: ["Asset map", "network"],
   reports: ["Reports", "file-text"],
+  scan: ["Scan center", "radar"],
+  malware: ["Malware scanner", "bug"],
+  siem: ["SIEM events", "activity"],
+  score: ["CVSS calculator", "gauge"],
+  mindmap: ["OSINT mind map", "workflow"],
+  plan: ["Assessment plan", "list-checks"],
   history: ["Import history", "history"],
   headers: ["Header review", "scan-line"],
   hash: ["File integrity", "fingerprint"],
@@ -66,6 +73,34 @@ let data,
   period = 30,
   assetName = "",
   toastTimer;
+const studio = createStudio({
+  $,
+  esc,
+  ic,
+  btn,
+  dialog,
+  modal,
+  options,
+  api,
+  toast,
+  fail,
+  navigate,
+  draw,
+  detail,
+  destination,
+  severity,
+  time,
+  empty,
+  get data() {
+    return data;
+  },
+  set data(value) {
+    data = value;
+  },
+  get page() {
+    return page;
+  },
+});
 const token = location.hash.slice(1) || sessionStorage.getItem("token");
 if (location.hash) {
   sessionStorage.removeItem("workspace");
@@ -87,8 +122,14 @@ function fail(e) {
   if (modal.open && el) el.textContent = e.message;
   else toast(e.message, true);
 }
-async function api(route, body = {}, workspace = data?.workspace || "") {
+async function api(
+  route,
+  body = {},
+  workspace = data?.workspace || "",
+  extra = {},
+) {
   const headers = {
+    ...extra,
     "X-CyBrew": token,
     "X-Workspace": encodeURIComponent(workspace),
   };
@@ -126,7 +167,7 @@ function navigate(next, fields = {}) {
   draw();
   window.scrollTo(0, 0);
 }
-const importBtn = btn("Import report", "plus", "import", "primary");
+const importBtn = btn("Import report", "upload", "import", "primary");
 const exportBtn = btn("Export report", "download", "export");
 function nav(keys) {
   return keys
@@ -137,19 +178,24 @@ function nav(keys) {
     .join("");
 }
 function draw() {
+  studio.prepare();
   sessionStorage.setItem("workspace", data.workspace);
   const [label, , title] = NAV[page];
   document.title = label + " · CyBrew";
   const keys = Object.keys(NAV);
   const actions = {
-    overview: exportBtn + importBtn,
+    overview:
+      exportBtn +
+      btn("Import report", "upload", "import") +
+      btn("New scan", "radar", "nav", "primary", "scan"),
     findings: importBtn,
     assets: btn("Asset map", "network", "nav", "", "map") + importBtn,
     history: importBtn,
     map: btn("Asset inventory", "boxes", "nav", "", "assets"),
   };
   const captions = {
-    overview: "Monitor findings and remediation across your assets.",
+    ...studio.captions,
+    overview: "Track active findings, asset coverage and remediation.",
     findings: "Review evidence, add notes, and track remediation.",
     assets: "Hosts, files, and workloads seen in imported reports.",
     history: "Track where records came from and how many were new.",
@@ -161,9 +207,9 @@ function draw() {
   app.innerHTML = `
  <button class="scrim" data-act="menu" aria-label="Close menu"></button>
  <aside>
- <button class="brand" data-act="nav" data-val="overview"><img src="mark.svg" alt="" width="35"><span>Cy<b>Brew</b></span></button>
+ <button class="brand" data-act="nav" data-val="overview"><span class="logoMotion"><img src="mark.svg" alt="" width="37"><i></i><i></i></span><span>Cy<b>Brew</b></span></button>
  <button class="switch" data-act="workspaces"><span class="layers">${ic("layers", 17)}</span><b>${esc(data.workspace)}</b>${data.demo ? "<small>Demo</small>" : ""}${ic("chevrons-up-down", 15)}</button>
- <nav><h4>Workspace</h4>${nav(keys.slice(0, 5))}<h4>Tools</h4>${nav(keys.slice(5))}</nav>
+ <nav class="navMain"><h4>Workspace</h4>${nav(keys.slice(0, 5))}<h4>Security</h4>${nav(["scan", "malware", "siem", "score"])}<h4>Investigate</h4>${nav(["mindmap", "plan", "history", "headers", "hash"])}</nav>
  <div class="spacer"></div>
  <nav class="extra"><button data-act="cli">${ic("square-terminal")}CLI guide ${ic("arrow-up-right", 15)}</button>
  <button data-act="about">${ic("circle-help")}About CyBrew</button></nav>
@@ -172,9 +218,10 @@ function draw() {
  <div class="body">
  <header><div class="row crumbs">${iconBtn("panel-left", "Toggle navigation", "menu")}<span class="divider"></span><span>Workspace</span>${ic("chevron-right", 14)}<b>${label}</b></div>
  <div class="row actions"><button class="search" data-act="search" aria-label="Search workspace">${ic("search", 16)}<span>Search workspace</span><kbd>Ctrl K</kbd></button>
- <span class="divider"></span><span class="local" title="This workspace is stored on this computer"><i></i>Local only</span>${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
+ <span class="divider"></span><span class="local" title="Workspace data is on this computer"><i></i>Local workspace</span>${studio.themeButton()}${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
  <main><div class="heading"><div><h1>${title || label}</h1><p>${captions[page]}</p></div><div class="row">${actions[page] || ""}</div></div>
- <div id="content">${{ overview, findings, assets, map, reports, history: imports, headers, hash }[page]()}</div></main></div>`;
+ <div id="content">${{ overview, findings, assets, map, reports, history: imports, headers, hash, ...studio.pages }[page]()}</div></main></div>`;
+  studio.afterDraw();
 }
 function timeline(count) {
   const end = Date.parse(data.generated.slice(0, 10));
@@ -316,8 +363,8 @@ function table(rows, priority = false) {
         ? "There are no active findings in this workspace."
         : "Try changing the filters or importing another report.",
     );
-  return `<div class="scroll"><table><thead><tr><th>Severity</th><th>Finding</th><th>Asset</th><th>Source</th><th>Status</th><th></th></tr></thead>
- <tbody>${rows.map((f) => `<tr data-act="finding" data-val="${f.id}"><td>${severity(f.severity)}</td><td><button class="title" title="${esc(f.title)}">${esc(f.title)}</button></td><td class="mono">${esc(f.asset)}</td><td>${source(f.source)}</td><td>${status(f.status)}</td><td>${ic("chevron-right", 15)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th>Severity</th><th>Score</th><th>Finding</th><th>Asset</th><th>Source</th><th>Status</th><th></th></tr></thead>
+ <tbody>${rows.map((f) => `<tr data-act="finding" data-val="${f.id}"><td>${severity(f.severity)}</td><td class="scorecell" title="${f.score_origin || "Unscored"}"><button data-act="scoreFor" data-val="${f.id}" class="scoreLink" aria-label="Score ${esc(f.title)}">${f.cvss || "Rate"}</button></td><td><button class="title" title="${esc(f.title)}">${esc(f.title)}</button></td><td class="mono">${esc(f.asset)}</td><td>${source(f.source)}</td><td>${status(f.status)}</td><td>${ic("chevron-right", 15)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 const searchBox = (value = "", placeholder = "Search findings") =>
   `<label class="input">${ic("search", 16)}<input type="search" id="query" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(value)}"></label>`;
@@ -385,6 +432,7 @@ function detail(id) {
    .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
    .join("")}</dl>
  <section class="advice"><b>Remediation</b><p>${esc(f.advice || "See the source report for guidance.")}</p></section>
+ <div class="scoringRow"><div><b>${f.cvss ? (f.vector ? "CVSS 3.1" : "Source score") + " · " + f.cvss : "Unscored"}</b><small>${f.vector ? esc(f.vector) : "Calculate a CVSS 3.1 base score"}</small></div>${btn("Score", "gauge", "scoreFor", "", id)}</div>
  <details><summary>History (${f.history.length})</summary>${f.history.map(([t, s]) => `<p>${time(t)} · ${s}</p>`).join("")}</details>
  <form id="edit" data-id="${id}">
  <label>Status<select name="status">${options(data.statuses, f.status)}</select></label>
@@ -550,6 +598,7 @@ function searchResults(q) {
 }
 
 async function click(action, val) {
+  if (studio.clicks[action]) return studio.clicks[action](val);
   switch (action) {
     case "nav":
       return navigate(val);
@@ -629,7 +678,10 @@ async function click(action, val) {
 python -m cybrew overview
 python -m cybrew import report.json
 python -m cybrew findings --status Active
-python -m cybrew report -o review.html</pre>
+python -m cybrew report -o review.html
+python -m cybrew scan system --asset Laptop
+python -m cybrew malware sample.txt
+python -m cybrew events</pre>
  <p>The CLI uses My workspace by default. To select the demo, put the workspace name before the command.</p>
  <pre>python -m cybrew -w "Atlas Lab" findings</pre>
  <p>Refresh the GUI after editing from a terminal.</p>`,
@@ -640,7 +692,7 @@ python -m cybrew report -o review.html</pre>
         "About CyBrew",
         `<img src="mark.svg" width="46" alt=""><h2>CyBrew ${data.version}</h2>
  <p>Created by <b>${esc(data.author)}</b> · MIT License</p>
- <p>CyBrew organizes saved security reports, tracks remediation, and connects findings to assets. Data stays in your local SQLite database. Atlas Lab contains fictional demo data.</p>
+ <p>CyBrew organizes saved security reports, tracks remediation, and connects findings to assets. Workspaces use local SQLite. Optional VirusTotal lookups send only a digest and your API key. Agents send the events you select to your configured collector. Atlas Lab contains fictional demo data.</p>
  <p>Use only evidence you have permission to review. Confirm findings with the asset owner.</p>
  <p>Icons by Lucide · Inter by the Inter Project Authors</p>
  <a href="https://github.com/ShehwarNadeem/CyBrew" target="_blank" rel="noopener noreferrer">GitHub & documentation ↗</a>`,
@@ -649,6 +701,7 @@ python -m cybrew report -o review.html</pre>
 }
 async function submit(form) {
   const values = Object.fromEntries(new FormData(form));
+  if (studio.forms[form.id]) return studio.forms[form.id](values, form);
   if (form.id === "hash") {
     const { file, algo, expect } = values;
     if (file.size > 100 * 1024 * 1024)
@@ -729,6 +782,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("input", (e) => {
   const { id, value } = e.target;
+  studio.onInput(e.target);
   if (id === "global") $("#matches").innerHTML = searchResults(value);
   if (id === "period") {
     period = Number(value);

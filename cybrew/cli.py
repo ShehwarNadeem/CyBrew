@@ -4,10 +4,11 @@ import argparse
 import hashlib
 import json
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
-from . import AUTHOR, __version__, store
+from . import AUTHOR, __version__, checks, malware, planning, scoring, siem, store
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import active, render, summary
 
@@ -54,6 +55,44 @@ def parser():
     report = sub.add_parser("report", help="Export a workspace as HTML, JSON or CSV")
     report.add_argument("-o", "--output", type=Path, required=True)
     report.add_argument("--force", action="store_true", help="Replace an existing report")
+    check = sub.add_parser("scan", help="Review this computer or a local export")
+    check.add_argument("kind", choices=["system", "website", "application", "network"])
+    check.add_argument("file", nargs="?", type=Path)
+    check.add_argument("--asset", required=True)
+    mal = sub.add_parser("malware", help="Inspect file content locally")
+    mal.add_argument("file", type=Path)
+    mal.add_argument(
+        "--virustotal", action="store_true", help="Also send the SHA-256 digest to VirusTotal"
+    )
+    cvss = sub.add_parser("cvss", help="Calculate CVSS v3.1 Base and optionally apply it")
+    cvss.add_argument("vector", nargs="?")
+    cvss.add_argument("--finding")
+    cvss.add_argument("--clear", action="store_true")
+    sub.add_parser("enroll", help="Issue an agent token once").add_argument("name")
+    sub.add_parser("revoke", help="Revoke an agent token").add_argument("id")
+    events = sub.add_parser("events", help="View SIEM events")
+    events.add_argument("--severity", choices=LEVELS)
+    events.add_argument("--query", default="")
+    events.add_argument("--limit", type=int, default=100)
+    events.add_argument("--pending", action="store_true")
+    review = sub.add_parser("review", help="Acknowledge an event")
+    review.add_argument("id", type=int)
+    review.add_argument("--promote", action="store_true")
+    agent = sub.add_parser("agent", help="Forward selected events with CYBREW_AGENT_TOKEN")
+    agent.add_argument("url")
+    source = agent.add_mutually_exclusive_group(required=True)
+    source.add_argument("--file", type=Path)
+    source.add_argument("--system", action="store_true")
+    agent.add_argument("--follow", action="store_true")
+    agent.add_argument("--interval", type=int, default=30)
+    agent.add_argument("--ca", type=Path)
+    collector = sub.add_parser("collector", help="Run an event-only listener")
+    collector.add_argument("--bind", default="127.0.0.1")
+    collector.add_argument("--port", type=int, default=8877)
+    collector.add_argument("--cert", type=Path)
+    collector.add_argument("--key", type=Path)
+    for name in ("plan", "mindmap"):
+        sub.add_parser(name, help="Read the workspace document")
     return p
 
 
@@ -84,12 +123,56 @@ def run(args):
     cmd = args.command
     if cmd == "hash":
         return checksum(args)
+    if cmd == "malware":
+        value = malware.inspect(read(args.file, malware.MAX_FILE))
+        if args.virustotal:
+            value["virustotal"] = malware.lookup(value["sha256"])
+        return value
+    if cmd == "cvss" and not args.finding:
+        if args.clear:
+            raise ValueError("Provide --finding with --clear.")
+        return scoring.calculate(args.vector)
     with store.connect() as db:
         if cmd == "workspaces":
             if args.create is not None:
                 store.workspace(db, args.create, create=True)
             return store.names(db)
         ws = store.workspace(db, store.DEMO if cmd == "demo" else args.workspace or store.DEFAULT)
+        if cmd == "cvss":
+            if bool(args.vector) == args.clear:
+                raise ValueError("Choose either a vector or --clear.")
+            scoring.assign(db, ws, args.finding, args.vector or "")
+            return next(f for f in store.snapshot(db, ws)["findings"] if f["id"] == args.finding)
+        if cmd == "scan":
+            if bool(args.file) == (args.kind == "system"):
+                raise ValueError("Use a file only for website, application and network checks.")
+            batch, details = checks.check(
+                args.kind, args.asset, read(args.file) if args.file else b""
+            )
+            return {
+                "log": store.save(
+                    db, ws, batch, args.file.name if args.file else "Local system review"
+                ),
+                "details": details,
+                "records": batch.findings,
+            }
+        if cmd == "enroll":
+            return siem.enroll(db, ws, args.name)
+        if cmd == "revoke":
+            return siem.revoke(db, ws, args.id)
+        if cmd == "events":
+            return siem.feed(
+                db,
+                ws,
+                query=args.query,
+                level=args.severity or "",
+                limit=args.limit,
+                pending=args.pending,
+            )
+        if cmd == "review":
+            return siem.triage(db, ws, args.id, args.promote)
+        if cmd in ("plan", "mindmap"):
+            return planning.read(db, ws, cmd)
         if cmd == "import":
             return [store.save(db, ws, parse(read(file)), file.name) for file in args.files]
         if cmd == "headers":
@@ -187,18 +270,24 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parser().parse_args(argv)
     try:
+        if args.command == "collector":
+            siem.collector(args.bind, args.port, args.cert, args.key)
+            return 0
+        if args.command == "agent":
+            siem.agent(args.url, args.file, args.follow, args.interval, args.ca)
+            return 0
         if args.command in (None, "gui"):
             from .server import serve
 
             serve(args.workspace, getattr(args, "port", 0), getattr(args, "no_browser", False))
             return 0
         result = run(args)
-        if args.json:
-            print(json.dumps(result))
+        if args.json or args.command in ("scan", "events", "plan", "mindmap", "malware"):
+            print(json.dumps(result, indent=None if args.json else 2))
         else:
             display(result)
         return int(args.command == "hash" and result.get("match") is False)
-    except (ValueError, OSError, sqlite3.Error) as exc:
+    except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
         print(f"cybrew: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

@@ -1,0 +1,5 @@
+# Example firewall actions
+10:00:00 ALLOW
+10:00:01 DROP
+10:00:02 ALLOW
+10:00:03 BLOCK

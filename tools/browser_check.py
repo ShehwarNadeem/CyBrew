@@ -79,6 +79,85 @@ def check(page, url):
     loc("[name=expect]").fill(hashlib.sha256(sample.read_bytes()).hexdigest())
     loc("#hash button").click()
     expect(loc("#result")).to_contain_text("Checksum matches")
+    page.emulate_media(color_scheme="light")
+    expect(loc("html")).to_have_attribute("data-theme", "light")
+    loc(".themeButton").click()
+    loc("[data-act=setTheme][data-val=dark]").click()
+    expect(loc("html")).to_have_attribute("data-theme", "dark")
+    page.reload()
+    expect(loc("html")).to_have_attribute("data-theme", "dark")
+    loc("nav [data-val=scan]").click()
+    loc("#localCheck input[name=asset]").fill("portal.example.test")
+    loc("#localCheck input[type=file]").set_input_files(EXAMPLES / "website.har")
+    loc("#localCheck .primary").click()
+    expect(loc("#checkResult")).to_contain_text("Check complete")
+    loc("[data-val=application]").click()
+    loc("#localCheck input[name=asset]").fill("test-app")
+    loc("#localCheck input[type=file]").set_input_files(EXAMPLES / "application.json")
+    loc("#localCheck .primary").click()
+    expect(loc("#checkResult")).to_contain_text("Unrestricted version")
+    loc("#checkResult button").click()
+    loc(".scoreLink").first.click()
+    for name in "CIA":
+        loc(f"input[name={name}][value=H]").check()
+    expect(loc("#base")).to_contain_text("9.8")
+    loc("#rating .primary").click()
+    expect(loc(".scoringRow")).to_contain_text("9.8")
+    page.keyboard.press("Escape")
+    loc("nav [data-val=malware]").click()
+    loc("input[name=sample]").set_input_files(sample)
+    loc("#malwareForm .primary").click()
+    expect(loc("#verdict")).to_contain_text(
+        hashlib.sha256(sample.read_bytes()).hexdigest(), timeout=90000
+    )
+    expect(loc("[data-act=vt]")).to_be_disabled()
+    loc("#vtKey").fill("example")
+    expect(loc("[data-act=vt]")).to_be_enabled()
+    loc("#vtKey").fill("")
+    loc("nav [data-val=mindmap]").click()
+    loc(".mapTools .primary").click()
+    loc("#nodeForm input").fill("Verify publication dates")
+    loc("#nodeForm .primary").click()
+    expect(loc("#canvas")).to_contain_text("Verify publication dates")
+    loc("nav [data-val=plan]").click()
+    loc("#planForm input[name=title]").fill("Example assessment")
+    loc("[name=step0]").check()
+    loc("#planForm .primary").click()
+    expect(loc("#toast")).to_have_text("Assessment plan saved")
+    page.reload()
+    loc("nav [data-val=plan]").click()
+    expect(loc("[name=step0]")).to_be_checked()
+    loc("nav [data-val=mindmap]").click()
+    expect(loc("#canvas")).to_contain_text("Verify publication dates")
+    loc("nav [data-val=siem]").click()
+    loc("[data-act=enroll]").click()
+    loc("#enrollForm input").fill("Demo agent")
+    loc("#enrollForm .primary").click()
+    token = loc("#secret").text_content()
+    page.keyboard.press("Escape")
+    origin = url.split("/#")[0]
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "dist" / "CyBrew.pyz"),
+            "agent",
+            origin,
+            "--file",
+            str(EXAMPLES / "events.jsonl"),
+        ],
+        check=True,
+        env=dict(os.environ, CYBREW_AGENT_TOKEN=token),
+    )
+    loc("[data-act=refresh]").click()
+    expect(loc("#events tbody tr")).to_have_count(3)
+    loc("#eventLevel").select_option("High")
+    expect(loc("#events tbody tr")).to_have_count(1)
+    loc("#events .title").first.click()
+    loc("[data-act=promote]").click()
+    expect(loc("#toast")).to_have_text("Event saved to findings")
+    loc("nav [data-val=findings]").click()
+    loc("#query").fill("Fictional threat")
+    expect(loc("tbody tr")).to_have_count(1)
     for width in (1280, 768, 390):
         page.set_viewport_size({"width": width, "height": 850})
         for key in (
@@ -90,6 +169,12 @@ def check(page, url):
             "history",
             "headers",
             "hash",
+            "scan",
+            "malware",
+            "score",
+            "mindmap",
+            "plan",
+            "siem",
         ):
             if width <= 900:
                 loc(".crumbs button").click()
@@ -105,7 +190,7 @@ def main():
         proc = subprocess.Popen(
             [sys.executable, str(ROOT / "dist" / "CyBrew.pyz"), "gui", "--no-browser"],
             cwd=tmp,
-            env=dict(os.environ, CYBREW_HOME=tmp),
+            env=dict(os.environ, CYBREW_HOME=tmp, CYBREW_VT_KEY=""),
             stdout=subprocess.PIPE,
             text=True,
         )

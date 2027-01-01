@@ -38,6 +38,9 @@ def render(data, fmt):
         fields = [
             "id",
             "severity",
+            "cvss",
+            "score_origin",
+            "vector",
             "status",
             "title",
             "source",
@@ -51,7 +54,7 @@ def render(data, fmt):
         ]
         writer.writerow(["workspace", *fields])
         for f in data["findings"]:
-            writer.writerow([cell(data["workspace"]), *[cell(f[key]) for key in fields]])
+            writer.writerow([cell(data["workspace"]), *[cell(f.get(key, "")) for key in fields]])
         return out.getvalue()
     if fmt != "html":
         raise ValueError("Choose .html, .csv or .json for the report.")
@@ -81,6 +84,10 @@ strong{{color:#006b60}}small{{font:13px monospace;color:#42516a}}ul{{list-style:
 <h3>{f["title"]}</h3><p>{f["asset"]} {f["location"]}</p>
 <small>{f["rule"]} · #{f["id"]} · Last seen {f["last_seen"][:10]}</small>
 <p>{f["advice"] or "See the source report for guidance."}</p>""")
+        if f.get("cvss"):
+            parts.append(
+                f"<p>{'CVSS 3.1' if f['vector'] else 'Source score'} {f['cvss']} · {f['score_origin']} {f['vector']}</p>"
+            )
         if f["note"]:
             parts.append(f"<p><strong>Analyst note</strong> {f['note']}</p>")
         parts.append("</article>")
