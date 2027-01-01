@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<report>
+  <results>
+    <result>
+      <name>Expired test certificate</name>
+      <host>192.0.2.20</host>
+      <port>443/tcp</port>
+      <nvt oid="example.cert"><solution>Renew the certificate and review automated renewal.</solution></nvt>
+      <severity>7.1</severity>
+    </result>
+  </results>
+</report>

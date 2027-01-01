@@ -1,0 +1,2 @@
+{"transaction":{"host_ip":"192.0.2.20","messages":[{"message":"Sample request policy match","details":{"ruleId":"10001"}}]}}
+{"transaction":{"host_ip":"192.0.2.20","messages":[{"message":"Sample request policy match","details":{"ruleId":"10001"}}]}}

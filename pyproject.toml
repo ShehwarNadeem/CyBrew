@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cybrew"
+dynamic = ["version"]
+description = "A local security workbench with a shared GUI and CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "cybrew/web/*-LICENSE.txt"]
+authors = [{name = "Muhammad Shehwar Nadeem"}]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/ShehwarNadeem/CyBrew"
+Issues = "https://github.com/ShehwarNadeem/CyBrew/issues"
+
+[project.scripts]
+cybrew = "cybrew.cli:main"
+
+[tool.setuptools]
+packages = ["cybrew"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "cybrew.__version__"}
+
+[tool.setuptools.package-data]
+cybrew = ["web/*"]
+
+[tool.ruff]
+line-length = 100

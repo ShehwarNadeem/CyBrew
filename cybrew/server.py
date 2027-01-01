@@ -1,0 +1,169 @@
+"""Serve the bundled UI over a loopback-only, per-process session."""
+
+import json
+import secrets
+import sqlite3
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
+from urllib.parse import unquote
+
+from . import AUTHOR, __version__, store
+from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
+from .reports import render
+
+STATIC = {
+    "index.html": "text/html; charset=utf-8",
+    "app.js": "text/javascript; charset=utf-8",
+    "style.css": "text/css; charset=utf-8",
+    "icons.svg": "image/svg+xml",
+    "mark.svg": "image/svg+xml",
+    "inter.woff2": "font/woff2",
+}
+REPORTS = {"json": "application/json", "csv": "text/csv", "html": "text/html"}
+
+
+class Server(ThreadingHTTPServer):
+    def __init__(self, port=0, initial=None, base=None):
+        if not 0 <= port <= 65535:
+            raise ValueError("Port must be between 0 and 65535.")
+        self.base = base
+        with store.connect(base) as db:
+            last = db.execute(
+                "SELECT ws FROM imports WHERE ws!=? ORDER BY rowid DESC LIMIT 1", (store.DEMO,)
+            ).fetchone()
+            self.initial = store.workspace(db, initial or (last[0] if last else store.DEMO))
+            store.workspace(db, store.DEMO)
+        self.token = secrets.token_urlsafe(32)
+        super().__init__(("127.0.0.1", port), Handler)
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.url = f"http://{self.host}/#{self.token}"
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "CyBrew"
+    sys_version = ""
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(20)
+
+    def log_message(self, *args):
+        pass
+
+    def send(self, body, mime="application/json", code=200, filename=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+            "font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        )
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get("Host") != self.server.host:
+            return self.send({"error": "Invalid host."}, code=403)
+        name = "index.html" if self.path == "/" else self.path[1:]
+        if name not in STATIC:
+            return self.send({"error": "Not found."}, code=404)
+        self.send(files("cybrew").joinpath("web").joinpath(name).read_bytes(), STATIC[name])
+
+    def do_POST(self):
+        srv = self.server
+        if (
+            self.headers.get("Host") != srv.host
+            or self.headers.get("Origin") != f"http://{srv.host}"
+            or not secrets.compare_digest(
+                self.headers.get("X-CyBrew", "").encode(), srv.token.encode()
+            )
+        ):
+            return self.send(
+                {"error": "Session unavailable. Open the link printed by CyBrew."}, code=403
+            )
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Transfer-Encoding") or not 0 <= length <= (
+                LIMIT if self.path == "/api/import" else 256 * 1024
+            ):
+                return self.send({"error": "Upload exceeds the size limit."}, code=413)
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete upload.")
+            payload = {} if self.path == "/api/import" else json.loads(raw or b"{}")
+            if not isinstance(payload, dict):
+                raise TypeError("Expected a JSON object.")
+            with store.connect(srv.base) as db:
+                name = unquote(self.headers.get("X-Workspace", "")) or srv.initial
+                ws = store.workspace(db, name)
+                if self.path == "/api/create":
+                    name = store.workspace_name(payload["name"])
+                    if name.casefold() in {n.casefold() for n in store.names(db)}:
+                        raise ValueError("Workspace already exists.")
+                    ws = store.workspace(db, name, create=True)
+                elif self.path == "/api/import":
+                    filename = (
+                        unquote(self.headers.get("X-Filename", "report"))
+                        .replace("\\", "/")
+                        .split("/")[-1]
+                    )
+                    result = store.save(db, ws, parse(raw), filename)
+                elif self.path == "/api/headers":
+                    result = store.save(
+                        db, ws, review_headers(payload["asset"], payload["text"]), "Pasted headers"
+                    )
+                elif self.path == "/api/update":
+                    if not isinstance(payload["id"], str):
+                        raise ValueError("Invalid ID.")
+                    store.update(db, ws, payload["id"], payload["status"], payload["note"])
+                elif self.path == "/api/export":
+                    fmt = payload["format"]
+                    if fmt not in REPORTS:
+                        raise ValueError("Invalid report format.")
+                    report = render(store.snapshot(db, ws), fmt).encode()
+                    return self.send(report, REPORTS[fmt], filename=f"CyBrew.{fmt}")
+                elif self.path != "/api/state":
+                    return self.send({"error": "Not found."}, code=404)
+                if self.path in ("/api/state", "/api/create", "/api/update"):
+                    result = dict(
+                        store.snapshot(db, ws),
+                        workspaces=store.names(db),
+                        default=store.DEFAULT,
+                        sample=store.DEMO,
+                        levels=LEVELS,
+                        statuses=STATUSES,
+                        author=AUTHOR,
+                        version=__version__,
+                    )
+            return self.send(result)
+        except (KeyError, TypeError, UnicodeError, RecursionError, json.JSONDecodeError):
+            return self.send({"error": "Invalid request."}, code=400)
+        except ValueError as exc:
+            return self.send({"error": str(exc)[:200]}, code=400)
+        except sqlite3.Error:
+            return self.send({"error": "Database error. Check permissions or retry."}, code=500)
+
+
+def serve(initial=None, port=0, no_browser=False):
+    with Server(port, initial) as server:
+        print(
+            f"CyBrew {__version__} by {AUTHOR}\nOpen this private session link on this computer:\n{server.url}\nPress Ctrl+C to stop.",
+            flush=True,
+        )
+        if not no_browser:
+            webbrowser.open(server.url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

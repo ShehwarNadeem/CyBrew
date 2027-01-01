@@ -1,0 +1,34 @@
+{
+  "site": [
+    {
+      "@name": "https://portal.example.test",
+      "@host": "portal.example.test",
+      "alerts": [
+        {
+          "pluginid": "10038",
+          "riskcode": "2",
+          "name": "Content Security Policy missing",
+          "solution": "<p>Define and test a policy suited to this page.</p>",
+          "instances": [
+            {
+              "uri": "https://portal.example.test/account",
+              "method": "GET"
+            }
+          ]
+        },
+        {
+          "pluginid": "10021",
+          "riskcode": "1",
+          "name": "Missing X-Content-Type-Options",
+          "solution": "Set the header to nosniff after verifying MIME types.",
+          "instances": [
+            {
+              "uri": "https://portal.example.test/",
+              "method": "GET"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

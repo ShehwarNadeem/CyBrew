@@ -1,0 +1,27 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "sample-worker",
+  "Results": [
+    {
+      "Target": "sample-worker (test)",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "EXAMPLE-0001",
+          "PkgName": "example-lib",
+          "Title": "Example library requires an update",
+          "Severity": "CRITICAL",
+          "FixedVersion": "2.0.0"
+        }
+      ],
+      "Misconfigurations": [
+        {
+          "ID": "EXAMPLE-0002",
+          "Title": "Container defaults to root",
+          "Status": "FAIL",
+          "Severity": "MEDIUM",
+          "Resolution": "Use a dedicated unprivileged account."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Example checker",
+          "rules": [
+            {
+              "id": "log-fields",
+              "shortDescription": {
+                "text": "Review sensitive log fields"
+              },
+              "help": {
+                "text": "Log only fields required for diagnostics."
+              },
+              "properties": {
+                "security-severity": "7.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "log-fields",
+          "level": "warning",
+          "message": {
+            "text": "Check logging policy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/account.py"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
