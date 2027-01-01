@@ -81,6 +81,14 @@ def check(page, url):
     expect(loc("#result")).to_contain_text("Checksum matches")
     page.emulate_media(color_scheme="light")
     expect(loc("html")).to_have_attribute("data-theme", "light")
+    for screen in ("scan", "hash"):
+        loc(f"nav [data-val={screen}]").click()
+        picker = loc("main input[type=file]")
+        colors = picker.evaluate("""el => {
+            const style = getComputedStyle(el, '::file-selector-button')
+            return [style.color, style.backgroundColor]
+        }""")
+        assert colors == ["rgb(23, 36, 57)", "rgb(220, 231, 244)"], colors
     loc(".themeButton").click()
     loc("[data-act=setTheme][data-val=dark]").click()
     expect(loc("html")).to_have_attribute("data-theme", "dark")

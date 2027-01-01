@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.2.1 · Light theme fix
+
+Fixed the low-contrast file picker in Scan center and File integrity.
+
 ## 0.2.0 · Defensive monitoring and review
 
 - Added [Scan center](docs/WORKFLOWS.md), local malware inspection, explicit VirusTotal file-hash lookups, and a CVSS 3.1 base calculator with source restoration.
