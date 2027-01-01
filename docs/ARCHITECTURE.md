@@ -1,6 +1,6 @@
 # Architecture
 
-[CyBrew](../README.md) is a single-user application by Muhammad Shehwar Nadeem. Python provides the shared engine and both entry points. The UI uses browser APIs, local CSS, and SVG. The runtime requires only Python's standard library.
+[CyBrew](../README.md) is a local application with separate user accounts by Muhammad Shehwar Nadeem. Python provides the shared engine and both entry points. The UI uses browser APIs, local CSS, and SVG. The runtime requires only Python's standard library.
 
 ```mermaid
 flowchart LR
@@ -19,6 +19,7 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
+| [accounts.py](../cybrew/accounts.py) | Account registration, password verification and process-local sessions |
 | [cli.py](../cybrew/cli.py) | Argument parsing, terminal output, file access, streaming checksums, and exit codes |
 | [server.py](../cybrew/server.py) | Per-process browser session, static resources, input bounds, and JSON requests |
 | [ingest.py](../cybrew/ingest.py) | Detect input formats, normalize records, and review saved headers |
@@ -39,6 +40,8 @@ The `workspaces` table stores names. `assets` stores observations by workspace, 
 A reader creates a `Batch` without writing to disk. Saving the batch records observations and inserts new findings in Open status. A match updates the observation fields and last-seen time while preserving the existing status, note, and first-seen timestamp. Multi-file CLI import commits only after all files succeed. See [format contracts](FORMATS.md) for mapping details.
 
 The browser computes charts from status history and paginates findings locally. Refresh after CLI changes. Plan and map writes check their document version. Avoid concurrent edits to a finding. The visible SIEM page polls the local process every ten seconds. Events live separately from the findings snapshot.
+
+Schema 3 adds the saved report library and recent workspace selection per account. Guests use separate in-memory connections.
 
 Schema 2 adds `ratings`, `documents`, `agents` and `events` without altering existing finding rows. Analyst ratings take precedence at read time. The [event API](SIEM.md) accepts authenticated agent submissions separately from the browser endpoints.
 

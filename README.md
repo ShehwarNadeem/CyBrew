@@ -8,7 +8,7 @@ Created and maintained by **[Muhammad Shehwar Nadeem](https://github.com/Shehwar
 [![MIT license](https://img.shields.io/badge/license-MIT-48ddbb)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-468ede)](https://www.python.org/downloads/)
 
-CyBrew brings local checks, saved reports and agent events into one place. Score findings, organize evidence, and export the results. The browser interface and CLI share a local SQLite database. Core features use only Python's standard library. Local malware checks require a supported antivirus engine. Optional VirusTotal reports require a permitted API key.
+CyBrew brings local checks, saved reports and agent events into one place. Score findings, organize evidence, and export the results. The browser interface and CLI share a local SQLite database for each account. Core features use only Python's standard library. Local malware checks require a supported antivirus engine. Optional VirusTotal reports require a permitted API key.
 
 ![CyBrew dashboard showing the fictional Atlas Lab workspace](docs/overview.png)
 
@@ -42,6 +42,12 @@ On Windows, use `py -3 -m cybrew gui` or double-click [CyBrew.cmd](CyBrew.cmd). 
 
 The GUI opens a local browser tab. Keep its terminal open while working. Press **Ctrl+C** there to stop it.
 
+## Accounts and temporary sessions
+
+Choose **Create an account**, **Sign in**, or **Continue as guest**. Signed-in users can return to their workspaces and download previous exports under **Reports → Saved reports**. Use the initials in the top bar to sign out. Guest data stays in memory and disappears when the session ends. Download anything you want to keep.
+
+**Upgrading from 0.2.x?** Back up the data folder first. From the source folder on Windows, run `py -3 -m cybrew signup NAME --adopt-existing` with your chosen username **before** creating an account in the GUI. This links the existing database to one new local account. [Account guide and portable commands](docs/GUIDE.md#accounts).
+
 ## What you can do
 
 | Workflow | What CyBrew provides |
@@ -65,7 +71,7 @@ CyBrew focuses on local defensive checks and evidence review. It does not probe 
 
 The first GUI session opens **Atlas Lab**, an isolated fictional workspace. Choose **My workspace** or create a workspace from the sidebar before working with your own data. Import dialogs show the destination explicitly. The CLI defaults to **My workspace**.
 
-From a source checkout, try the fictional [example files](examples/). On Windows replace `python3` with `py -3`.
+Sign in with the same username at each prompt. From a source checkout, try the fictional [example files](examples/). On Windows replace `python3` with `py -3`.
 
 ```sh
 python3 -m cybrew workspaces --create Training

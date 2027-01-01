@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from urllib.parse import unquote
 
-from . import AUTHOR, __version__, checks, malware, planning, scoring, siem, store
+from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import render
 
@@ -32,17 +32,19 @@ class Server(ThreadingHTTPServer):
     def __init__(self, port=0, initial=None, base=None):
         if not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
-        self.base = base
-        with store.connect(base) as db:
-            last = db.execute(
-                "SELECT ws FROM imports WHERE ws!=? ORDER BY rowid DESC LIMIT 1", (store.DEMO,)
-            ).fetchone()
-            self.initial = store.workspace(db, initial or (last[0] if last else store.DEMO))
-            store.workspace(db, store.DEMO)
+        self.sessions = accounts.Sessions(base or store.home())
+        self.initial = initial
         self.token = secrets.token_urlsafe(32)
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.url = f"http://{self.host}/#{self.token}"
+
+    def service_actions(self):
+        self.sessions.expire()
+
+    def server_close(self):
+        super().server_close()
+        self.sessions.expire(shutdown=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -112,8 +114,32 @@ class Handler(BaseHTTPRequestHandler):
             payload = {} if self.path in binary else json.loads(raw or b"{}")
             if not isinstance(payload, dict):
                 raise TypeError("Expected a JSON object.")
-            with store.connect(srv.base) as db:
-                name = unquote(self.headers.get("X-Workspace", "")) or srv.initial
+            if self.path == "/api/setup":
+                return self.send({"legacy": accounts.legacy_available(srv.sessions.root)})
+            if self.path in ("/api/login", "/api/register", "/api/guest"):
+                token = srv.sessions.start(self.path[5:], payload)
+                return self.send({"session": token})
+            token = self.headers.get("X-Session", "")
+            session = srv.sessions.get(token, renew=self.path not in ("/api/events", "/api/session"))
+            if not session:
+                return self.send({"error": "Session ended. Sign in again."}, code=401)
+            if self.path == "/api/session":
+                return self.send({"ok": True})
+            if self.path == "/api/logout":
+                srv.sessions.end(token)
+                return self.send({"ok": True})
+            with store.connect(session.base) as db:
+                name = unquote(self.headers.get("X-Workspace", ""))
+                if not name:
+                    last = db.execute(
+                        "SELECT ws FROM imports WHERE ws!=? ORDER BY rowid DESC LIMIT 1",
+                        (store.DEMO,),
+                    ).fetchone()
+                    name = srv.initial if srv.initial in store.names(db) else None
+                    recent = db.execute("SELECT ws FROM recent WHERE id=1").fetchone()
+                    name = name or (recent[0] if recent else None)
+                    name = name or (last[0] if last else store.DEMO)
+                store.workspace(db, store.DEMO)
                 ws = store.workspace(db, name)
                 if self.path == "/api/score":
                     result = scoring.calculate(payload["vector"])
@@ -173,13 +199,29 @@ class Handler(BaseHTTPRequestHandler):
                     if fmt not in REPORTS:
                         raise ValueError("Invalid report format.")
                     report = render(store.snapshot(db, ws), fmt).encode()
+                    if session.username:
+                        store.archive(db, ws, fmt, report)
+                        db.commit()
+                    return self.send(report, REPORTS[fmt], filename=f"CyBrew.{fmt}")
+                elif self.path == "/api/saved":
+                    row = db.execute("SELECT format,content FROM reports WHERE id=?",
+                                     (payload["id"],)).fetchone()
+                    if not row:
+                        return self.send({"error": "Report unavailable."}, code=404)
+                    fmt, report = row
                     return self.send(report, REPORTS[fmt], filename=f"CyBrew.{fmt}")
                 elif self.path != "/api/state":
                     return self.send({"error": "Not found."}, code=404)
                 if self.path in ("/api/state", "/api/create", "/api/update"):
+                    if session.username:
+                        db.execute("INSERT OR REPLACE INTO recent VALUES (1, ?)", (ws,))
                     result = dict(
                         store.snapshot(db, ws),
                         workspaces=store.names(db),
+                        username=session.username,
+                        savedReports=[dict(r) for r in db.execute(
+                            "SELECT id,ws,created,format FROM reports ORDER BY id DESC"
+                        )],
                         default=store.DEFAULT,
                         sample=store.DEMO,
                         levels=LEVELS,

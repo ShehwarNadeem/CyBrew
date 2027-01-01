@@ -192,8 +192,15 @@ def receive(handler):
         if not 1 <= length <= MAX_BODY or handler.headers.get("Transfer-Encoding"):
             return reply(413, {"error": "Check request length."})
         payload = json.loads(handler.rfile.read(length))
-        with store.connect(handler.server.base) as db:
-            response = ingest(db, auth[7:], payload["events"])
+        srv = handler.server
+        bases = srv.sessions.bases() if hasattr(srv, "sessions") else [srv.base]
+        for base in bases:
+            with store.connect(base) as db:
+                if db.execute("SELECT 1 FROM agents WHERE digest=?", (digest(auth[7:]),)).fetchone():
+                    response = ingest(db, auth[7:], payload["events"])
+                    break
+        else:
+            raise PermissionError()
         return reply(200, response)
     except PermissionError:
         return reply(401, {"error": "Unknown or revoked token."})
@@ -218,13 +225,13 @@ class Receiver(BaseHTTPRequestHandler):
         pass
 
 
-def collector(bind, port, cert, key):
+def collector(bind, port, cert, key, base):
     if not 1 <= port <= 65535 or bool(cert) != bool(key):
         raise ValueError("Select a valid port and provide both certificate and key for TLS.")
     if bind != "127.0.0.1" and not cert:
         raise ValueError("Remote agents require a TLS certificate and private key.")
     with ThreadingHTTPServer((bind, port), Receiver) as srv:
-        srv.base = None
+        srv.base = base
         if cert:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2

@@ -903,3 +903,38 @@ h1, h2, h3, .stats b, .scanTiles b {
   .metric .row { gap: 5px; }
   .metric .tile .ic { width: 17px; height: 17px; }
 }
+
+.gate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 14px;
+  background: radial-gradient(ellipse at 50% 0, var(--tint), transparent 68%),
+    radial-gradient(var(--edge) .8px, transparent 1px) center / 22px 22px;
+}
+.access {
+  width: min(100%, 434px);
+  padding: clamp(22px, 5vw, 38px);
+  border: 1px solid var(--edge2);
+  background: var(--panel);
+  box-shadow: 0 20px 60px #07193214;
+  border-radius: 22px;
+}
+.access .brand { padding: 0 0 26px; }
+.access h1 { font-size: 25px; letter-spacing: -.9px; }
+.access p { color: var(--muted); margin: 6px 0 24px; }
+.access details { margin-bottom: 18px; font-size: 13px; color: var(--muted); }
+.access summary { cursor: pointer; color: var(--mint); }
+.access pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.access form { display: grid; gap: 18px; }
+.access label { margin: 0; }
+.access input, .access button { width: 100%; min-height: 43px; }
+.access .altAccess { text-align: center; color: var(--mint); margin: 5px 0 12px; font-weight: 600; }
+.access .altAccess:hover { text-decoration: underline; }
+.guestChoice, .library { padding-top: 21px; border-top: 1px solid var(--edge); }
+.guestChoice small { display: block; color: var(--muted); text-align: center; margin-top: 12px; }
+#authError { color: var(--pink); }
+#authError:empty { display: none; }
+.account.icon-btn { background: var(--tint); color: var(--mint); border: 1px solid var(--glimmer); border-radius: 50%; font-weight: 680; font-size: 12px; }
+.actions .local { max-width: 110px; overflow: hidden; }
+.library { margin-top: 22px; }

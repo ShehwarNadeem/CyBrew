@@ -18,7 +18,9 @@ The default data directory is `%USERPROFILE%\.cybrew` on Windows and `$HOME/.cyb
 
 ## Local browser session
 
-The GUI serves bundled assets on `127.0.0.1`. It uses a random per-process session link, a request token, Host and Origin checks, and a fixed static-file list. The browser stores session state for the tab. The process serves one local user and has no network login or multi-user permissions.
+The GUI serves bundled assets on `127.0.0.1`. It uses a random per-process session link, a request token, Host and Origin checks, and a fixed static-file list. The browser stores session state for the tab. A separate random session credential is required for workbench requests. Sign out before leaving a shared machine. Browser sessions expire after an hour without a workbench request. Background session checks and SIEM polling do not extend this period.
+
+Local accounts separate workspaces in the application. The registry `accounts.sqlite3` stores usernames, random directory IDs and salted PBKDF2-HMAC-SHA256 verifiers with 600,000 iterations. Each account has a database under `accounts/<id>/`, except a claimed pre-upgrade database at the root. Signed-in exports are also stored there in full. The GUI limits failed sign-ins and registrations per running process. Use distinct OS accounts for mutually untrusted users. Anyone with file access can read or alter local data. Protect the entire directory, including backups. Guest sessions use SQLite in memory. Browser history, downloaded files and OS-level traces can persist.
 
 Do not expose it through a proxy, forward its port, or paste its terminal output into a public issue. Stop the process to invalidate the link. Anyone controlling your OS account or browser may also access your data. Use the CLI on hosts without a suitable private browser session.
 

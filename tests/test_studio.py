@@ -47,7 +47,7 @@ class Scoring(unittest.TestCase):
                     "DROP TABLE documents; DROP TABLE ratings; DROP TABLE events; DROP TABLE agents; PRAGMA user_version=1;"
                 )
             with store.connect(base) as db:
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
                 f = store.snapshot(db, store.DEFAULT)["findings"][0]
                 self.assertEqual(f["note"], "Retain this note")
                 self.assertEqual(f["status"], "Accepted")
@@ -184,6 +184,7 @@ class Agent(unittest.TestCase):
         with store.connect(self.base) as db:
             self.agent = siem.enroll(db, store.DEFAULT, "Laptop")
         self.server = Server(base=self.base)
+        self.server.sessions.bases = lambda: {self.base}
         thread = threading.Thread(
             target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
         )
@@ -217,7 +218,7 @@ class Agent(unittest.TestCase):
 
     def test_transport_boundaries(self):
         with self.assertRaises(ValueError):
-            siem.collector("0.0.0.0", 8765, None, None)
+            siem.collector("0.0.0.0", 8765, None, None, self.base)
         with self.assertRaises(ValueError):
             siem.send("http://example.test", [], self.token)
         with self.assertRaisesRegex(ValueError, "401"):

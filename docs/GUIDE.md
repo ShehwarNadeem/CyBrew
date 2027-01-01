@@ -35,9 +35,27 @@ cybrew --help
 
 In the commands below, substitute `python3 -m cybrew`, `py -3 -m cybrew`, the path to your installed executable, or the portable command for `cybrew` as needed. Put global options before the subcommand.
 
+## Accounts
+
+Choose **Create an account** in the local browser or run `cybrew signup analyst`. Use a 3–32 character username with English letters, numbers, underscores, dots or hyphens. Sign-in ignores username capitalization. Choose a unique password of 15–256 characters and store it safely. Password recovery and cloud synchronization are unavailable.
+
+For an upgrade, stop previous CyBrew processes and [back up the entire data folder](../SECURITY.md). From your own OS account, choose one command below and replace NAME with a **new** username. This claims the original database in place once. Other local accounts remain separate. If you have already created a blank account, choose a different username to adopt the older data. Existing downloads stay where you saved them.
+
+```sh
+py -3 CyBrew.pyz signup NAME --adopt-existing
+python3 CyBrew.pyz signup NAME --adopt-existing
+cybrew signup NAME --adopt-existing
+```
+
+Use the initials in the header to sign out. Each signed-in HTML, CSV or JSON export also saves an exact copy under **Reports → Saved reports**, across all your workspaces. Earlier snapshots retain the notes and findings as they were at export. Refresh after CLI exports. Copies accumulate over time, so monitor disk space.
+
+**Continue as guest** creates a temporary in-memory session. Download reports before ending it through the G button. Sign-out, server shutdown or an hour without a workbench request ends the session. Closing a tab alone may leave a session active until expiry. Downloaded files remain on disk.
+
+The CLI prompts for your username and password per command. Use `cybrew --user analyst overview` to specify the account or `cybrew --guest demo` to work temporarily. Each guest command starts fresh. For multi-step workflows sign in to the same account each time. The GUI presents its own sign-in screen. Agents authenticate with their enrollment token.
+
 ## A first review in the GUI
 
-1. Run `cybrew gui`. A local tab opens to the last workspace with an import, or **Atlas Lab** on a fresh installation. Atlas Lab contains 60 fictional findings across 12 assets. You can edit its sample findings. It does not accept your reports.
+1. Run `cybrew gui`. After sign-in the tab opens to the last selected workspace or the last workspace with an import, or **Atlas Lab** on a fresh installation. Atlas Lab contains 60 fictional findings across 12 assets. You can edit its sample findings. It does not accept your reports.
 2. Choose the workspace selector beneath the logo. Create **Training** or choose **My workspace**. A workspace is an organizational boundary inside one database. Anyone able to read that database can read every workspace.
 3. Select **Import report**. Confirm the destination, choose [zap.json](../examples/zap.json), and import it. Import [inventory.xml](../examples/inventory.xml) next. Both describe `portal.example.test`.
 4. Open **Asset map**. The left side lists evidence sources, the center identifies the asset, and the right side shows up to 12 findings. Select **Show findings** for the entire list, including resolved records.

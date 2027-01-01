@@ -1,6 +1,8 @@
 """Command-line front end. Use --json before a command for structured output."""
 
 import argparse
+import getpass
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import sqlite3
@@ -8,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import AUTHOR, __version__, checks, malware, planning, scoring, siem, store
+from . import AUTHOR, __version__, accounts, checks, malware, planning, scoring, siem, store
 from .ingest import LEVELS, LIMIT, STATUSES, parse, review_headers
 from .reports import active, render, summary
 
@@ -20,7 +22,13 @@ def parser():
     p.add_argument("--version", action="version", version=f"CyBrew {__version__}")
     p.add_argument("-w", "--workspace", help="Workspace name (default: My workspace)")
     p.add_argument("--json", action="store_true", help="Print machine-readable results")
+    access = p.add_mutually_exclusive_group()
+    access.add_argument("--user", help="Local account name (prompts for password)")
+    access.add_argument("--guest", action="store_true", help="Temporary single-command session")
     sub = p.add_subparsers(dest="command")
+    signup = sub.add_parser("signup", help="Create a local account")
+    signup.add_argument("name")
+    signup.add_argument("--adopt-existing", action="store_true", help="Use the pre-account database")
     gui = sub.add_parser("gui", help="Open the local GUI (default)")
     gui.add_argument("--no-browser", action="store_true")
     gui.add_argument("--port", type=int, default=0, help="Use a fixed local port")
@@ -119,7 +127,7 @@ def read(path, limit=LIMIT):
     return data
 
 
-def run(args):
+def run(args, base):
     cmd = args.command
     if cmd == "hash":
         return checksum(args)
@@ -132,7 +140,7 @@ def run(args):
         if args.clear:
             raise ValueError("Provide --finding with --clear.")
         return scoring.calculate(args.vector)
-    with store.connect() as db:
+    with store.connect(base) as db:
         if cmd == "workspaces":
             if args.create is not None:
                 store.workspace(db, args.create, create=True)
@@ -230,6 +238,9 @@ def run(args):
         content = render(data, output.suffix.lower().lstrip("."))
         with output.open("w" if args.force else "x", encoding="utf-8", newline="") as stream:
             stream.write(content)
+        if not isinstance(base, store.Guest):
+            with store.connect(base) as db:
+                store.archive(db, ws, output.suffix[1:].lower(), content.encode())
         return {"output": str(output), "workspace": ws}
 
 
@@ -270,8 +281,13 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parser().parse_args(argv)
     try:
-        if args.command == "collector":
-            siem.collector(args.bind, args.port, args.cert, args.key)
+        if args.command == "signup":
+            password = getpass.getpass("New password (15–256 characters): ")
+            if getpass.getpass("Repeat password: ") != password:
+                raise ValueError("Passwords do not match.")
+            accounts.authenticate(store.home(), args.name, password, create=True,
+                                  adopt=args.adopt_existing)
+            print("Account created. Sign in with --user " + args.name)
             return 0
         if args.command == "agent":
             siem.agent(args.url, args.file, args.follow, args.interval, args.ca)
@@ -281,13 +297,27 @@ def main(argv=None):
 
             serve(args.workspace, getattr(args, "port", 0), getattr(args, "no_browser", False))
             return 0
-        result = run(args)
+        if not args.user and not args.guest and sys.stdin.isatty():
+            args.user = input("Username (leave blank for guest): ").strip()
+            args.guest = not args.user
+        if args.guest:
+            context = closing(store.Guest())
+        elif args.user:
+            _, base = accounts.authenticate(store.home(), args.user, getpass.getpass())
+            context = nullcontext(base)
+        else:
+            raise ValueError("Choose --user NAME or --guest before the command.")
+        with context as base:
+            if args.command == "collector":
+                siem.collector(args.bind, args.port, args.cert, args.key, base)
+                return 0
+            result = run(args, base)
         if args.json or args.command in ("scan", "events", "plan", "mindmap", "malware"):
             print(json.dumps(result, indent=None if args.json else 2))
         else:
             display(result)
         return int(args.command == "hash" and result.get("match") is False)
-    except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
+    except (EOFError, ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
         print(f"cybrew: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

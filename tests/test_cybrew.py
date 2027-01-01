@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from cybrew import cli, ingest, reports, store
+from cybrew import accounts, cli, ingest, reports, store
 
 SAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -125,12 +125,15 @@ class Workspace(unittest.TestCase):
         env = patch.dict(os.environ, CYBREW_HOME=tmp.name)
         env.start()
         self.addCleanup(env.stop)
+        self.secret = "test local passphrase"
+        _, self.base = accounts.authenticate(self.root, "tester", self.secret, create=True)
 
     def command(self, *args, code=0):
         out = io.StringIO()
         err = io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            result = cli.main(["--json", *map(str, args)])
+            with patch("getpass.getpass", return_value=self.secret):
+                result = cli.main(["--user", "tester", "--json", *map(str, args)])
         self.assertEqual(result, code, err.getvalue())
         return json.loads(out.getvalue()) if out.getvalue() else None
 
@@ -180,12 +183,22 @@ class Workspace(unittest.TestCase):
         self.command("-w", "unknown", "overview", code=2)
         self.command("workspaces", "--create", "   ", code=2)
 
+    def test_adopt_existing(self):
+        with store.connect(self.root) as db:
+            store.workspace(db, "Earlier work", create=True)
+        self.assertNotIn("Earlier work", self.command("workspaces"))
+        _, base = accounts.authenticate(self.root, "owner", self.secret, create=True, adopt=True)
+        with store.connect(base) as db:
+            self.assertIn("Earlier work", store.names(db))
+        with self.assertRaises(ValueError):
+            accounts.authenticate(self.root, "other", self.secret, create=True, adopt=True)
+
     def test_safe_reports(self):
         f = self.command("import", SAMPLES / "code.sarif")
         self.assertEqual(f[0]["added"], 1)
         fid = self.command("findings")[0]["id"]
         self.command("update", fid, "--note", "=1+2\n<script>test</script>")
-        with store.connect() as db:
+        with store.connect(self.base) as db:
             data = store.snapshot(db, store.DEFAULT)
         html = reports.render(data, "html")
         self.assertNotIn("<script>", html)
@@ -199,6 +212,10 @@ class Workspace(unittest.TestCase):
         self.command("report", "-o", result)
         self.command("report", "-o", result, code=2)
         self.command("report", "-o", result, "--force")
+        with store.connect(self.base) as db:
+            rows = db.execute("SELECT content FROM reports").fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0][0], result.read_bytes())
         self.command("report", "-o", self.root / "no.exe", code=2)
 
     def test_header_cli(self):

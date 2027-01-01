@@ -30,6 +30,8 @@ unset CYBREW_AGENT_TOKEN
 5. Filter by severity, device, message, source, or review state. Open an event to acknowledge it or **Create finding**. Promotion copies the event summary into your findings and reports. Raw event history stays separate from standard report exports. **Export page** downloads the current event page.
 6. Click **Revoke** to stop future writes from that token. Previously received events remain. Issue a new token under a different agent name when rotating devices.
 
+The GUI accepts events while the corresponding account or guest session is active. For ongoing collection use the separate collector with `cybrew --user NAME collector` and the options below.
+
 For CLI enrollment use `cybrew -w Training enroll Laptop`. Its output contains the token, so use a private terminal. Use `cybrew -w Training events --pending`, `cybrew -w Training review 42 --promote`, or `cybrew -w Training revoke AGENT_ID` with identifiers from your workspace. The workspace must exist before enrollment.
 
 ## Collect real logs

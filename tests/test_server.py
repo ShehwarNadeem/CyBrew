@@ -13,6 +13,7 @@ class LocalServer(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.s = Server(base=Path(cls.tmp.name))
+        cls.session = cls.s.sessions.start("guest", {})
         cls.thread = Thread(target=cls.s.serve_forever, daemon=True)
         cls.thread.start()
 
@@ -24,7 +25,7 @@ class LocalServer(unittest.TestCase):
         cls.tmp.cleanup()
 
     def call(self, route, body=None, method="POST", **headers):
-        h = {"Origin": f"http://{self.s.host}", "X-CyBrew": self.s.token}
+        h = {"X-Session": self.session, "Origin": f"http://{self.s.host}", "X-CyBrew": self.s.token}
         h.update(headers)
         conn = http.client.HTTPConnection(self.s.host, timeout=3)
         try:
@@ -74,3 +75,42 @@ class LocalServer(unittest.TestCase):
         change = json.dumps({"id": fid, "status": "Accepted", "note": "Decision recorded"}).encode()
         self.assertEqual(self.call("/api/update", change, **h)[0], 200)
         self.assertIn(b"Decision recorded", self.call("/api/export", b'{"format":"html"}', **h)[1])
+
+    def test_account_boundaries(self):
+        def post(action, session="", **fields):
+            return self.call("/api/" + action, json.dumps(fields), **{"X-Session": session})
+
+        def open_session(action, user):
+            status, body = post(action, username=user, password="test only passphrase")
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["session"]
+
+        for action in ("state", "create", "export", "saved", "document", "events"):
+            self.assertEqual(post(action)[0], 401)
+        alice = open_session("register", "Alice")
+        self.assertEqual(post("register", username="ALICE", password="test only passphrase")[0], 400)
+        self.assertEqual(post("login", username="Alice", password="bad test passphrase")[0], 400)
+        self.assertEqual(post("create", alice, name="Private")[0], 200)
+        status, original = post("export", alice, format="json")
+        self.assertEqual(status, 200)
+        self.assertEqual(post("logout", alice)[0], 200)
+        self.assertEqual(post("state", alice)[0], 401)
+        for other in (open_session("register", "Bob"), open_session("guest", "")):
+            state = json.loads(post("state", other)[1])
+            self.assertNotIn("Private", state["workspaces"])
+            self.assertEqual(state["savedReports"], [])
+            self.assertEqual(post("saved", other, id=1)[0], 404)
+        again = open_session("login", "alice")
+        state = json.loads(post("state", again)[1])
+        self.assertIn("Private", state["workspaces"])
+        self.assertEqual(state["username"], "Alice")
+        self.assertEqual(post("saved", again, id=state["savedReports"][0]["id"]), (200, original))
+
+    def test_guest_expiry(self):
+        guest = self.s.sessions.start("guest", {})
+        headers = {"X-Session": guest}
+        self.assertEqual(self.call("/api/export", b'{"format":"html"}', **headers)[0], 200)
+        self.assertEqual(json.loads(self.call("/api/state", **headers)[1])["savedReports"], [])
+        self.s.sessions.get(guest).expires = 0
+        self.s.sessions.expire()
+        self.assertEqual(self.call("/api/state", **headers)[0], 401)

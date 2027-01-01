@@ -103,6 +103,7 @@ const studio = createStudio({
 });
 const token = location.hash.slice(1) || sessionStorage.getItem("token");
 if (location.hash) {
+  sessionStorage.removeItem("session");
   sessionStorage.removeItem("workspace");
   sessionStorage.setItem("token", token);
   history.replaceState(null, "", location.pathname);
@@ -131,6 +132,7 @@ async function api(
   const headers = {
     ...extra,
     "X-CyBrew": token,
+    "X-Session": sessionStorage.getItem("session") || "",
     "X-Workspace": encodeURIComponent(workspace),
   };
   if (body instanceof File)
@@ -145,9 +147,59 @@ async function api(
   } catch {
     throw Error("Cannot connect. Check that CyBrew is still running.");
   }
+  if ([401, 403].includes(r.status) && sessionStorage.getItem("session")) resetSession();
   if (!r.ok) throw Error((await r.json()).error);
-  return route === "export" ? r.blob() : r.json();
+  return ["export","saved"].includes(route) ? r.blob() : r.json();
 }
+function resetSession() {
+  sessionStorage.removeItem("session");
+  sessionStorage.removeItem("workspace");
+  modal.close();
+  modal.replaceChildren();
+  app.replaceChildren();
+  location.reload();
+}
+
+let legacy = false;
+function welcome(register = false) {
+  document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.title = "Account · CyBrew";
+  app.innerHTML = `<div class="gate"><section class="access">
+    <div class="brand"><span class="logoMotion"><img src="mark.svg" alt="" width="44" height="44"></span><span>Cy<b>Brew</b></span></div>
+    <h1>${register ? "Create your account" : "Sign in to CyBrew"}</h1>
+    <p>${register ? "Save workspaces and reports on this computer." : "Open your local workspaces and saved reports."}</p>
+    ${legacy ? '<details><summary>Upgrading from an earlier CyBrew?</summary>To keep your existing workspaces, create your account in a terminal first. Replace NAME with your username.<pre>cybrew signup NAME --adopt-existing</pre>Then sign in here. Other accounts start empty.</details>' : ""}
+    <form id="access" data-mode="${register ? "register" : "login"}">
+      <label>Username<input required name="username" autocomplete="username" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="Your username"></label>
+      <label>Password<input required type="password" name="password" autocomplete="${register ? "new" : "current"}-password" placeholder="${register ? "At least 15 characters" : "Your password"}"></label>
+      ${register ? '<label>Confirm password<input required type="password" name="confirm" autocomplete="new-password"></label>' : ""}
+      <div role="alert" id="authError"></div>
+      <button class="btn primary">${register ? "Create account" : "Sign in"} ${ic("arrow-up-right")}</button>
+    </form>
+    <button class="altAccess" data-act="${register ? "signin" : "signup"}">${register ? "Already registered? Sign in" : "Create an account"}</button>
+    <div class="guestChoice"><button class="btn" data-act="guest">Continue as guest</button>
+    <small>Guest work is temporary. Download reports before leaving.</small></div>
+    </section></div>`;
+}
+
+async function enter(mode, values = {}) {
+  const card = $(".access");
+  if (card.inert) return;
+  card.inert = true;
+  try {
+    if (mode === "register" && values.password !== values.confirm)
+      throw Error("Passwords do not match.");
+    const result = await api(mode, {username: values.username, password: values.password});
+    sessionStorage.setItem("session", result.session);
+    data = await api("state");
+    draw();
+  } catch (err) {
+    $("#authError").textContent = err.message;
+  } finally {
+    card.inert = false;
+  }
+}
+
 function dialog(title, body, wide = false) {
   modal.className = wide ? "wide" : "";
   modal.innerHTML = `<div class="dialog-title"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("x", "Close", "close")}</div>${body}<div id="error" role="alert"></div>`;
@@ -218,7 +270,7 @@ function draw() {
  <div class="body">
  <header><div class="row crumbs">${iconBtn("panel-left", "Toggle navigation", "menu")}<span class="divider"></span><span>Workspace</span>${ic("chevron-right", 14)}<b>${label}</b></div>
  <div class="row actions"><button class="search" data-act="search" aria-label="Search workspace">${ic("search", 16)}<span>Search workspace</span><kbd>Ctrl K</kbd></button>
- <span class="divider"></span><span class="local" title="Workspace data is on this computer"><i></i>Local workspace</span>${studio.themeButton()}${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
+ <span class="divider"></span><span class="local"><i></i>${esc(data.username || "Guest")}</span><button class="icon-btn account" data-act="account" title="Account and sign out" aria-label="Account and sign out">${esc(data.username.slice(0,2).toUpperCase() || "G")}</button>${studio.themeButton()}${iconBtn("refresh-cw", "Refresh workspace", "refresh")}</div></header>
  <main><div class="heading"><div><h1>${title || label}</h1><p>${captions[page]}</p></div><div class="row">${actions[page] || ""}</div></div>
  <div id="content">${{ overview, findings, assets, map, reports, history: imports, headers, hash, ...studio.pages }[page]()}</div></main></div>`;
   studio.afterDraw();
@@ -525,7 +577,9 @@ function reports() {
  <button class="report" data-act="download" data-val="${fmt}"><span class="tile">${ic(icon, 22)}</span><span><b>${name}</b><small>${text}</small></span>${ic("download")}</button>`,
    )
    .join("")}
- <p class="notice">Exports include analyst notes and asset names. Review them before sharing.</p></div>`;
+ <p class="notice">Exports include analyst notes and asset names. Review them before sharing.</p>
+ ${data.username ? `<div class="library"><h2>Saved reports</h2><p>Exports from all your workspaces are saved here automatically.</p>
+ ${data.savedReports.map(r => `<button class="report" data-act="saved" data-val="${r.id}"><span class="tile">${ic("file-text")}</span><span><b>${esc(r.ws)} · ${esc(r.format.toUpperCase())}</b><small>${time(r.created)} · #${r.id}</small></span>${ic("download")}</button>`).join("") || "<p>No exports yet.</p>"}</div>` : "<p>Guest exports are downloaded only.</p>"}</div>`;
 }
 function destination() {
   return `<label>Save to workspace<select name="ws">${options(
@@ -600,6 +654,16 @@ function searchResults(q) {
 async function click(action, val) {
   if (studio.clicks[action]) return studio.clicks[action](val);
   switch (action) {
+    case "signup": return welcome(true);
+    case "signin": return welcome();
+    case "guest": return enter("guest");
+    case "account":
+      return dialog(data.username ? "Local account" : "Guest session",
+        `<h2>${esc(data.username || "Guest")}</h2><p>${data.username ? "Your workspaces and saved reports will be here when you sign back in." : "Ending this session deletes all guest work. Download any reports you need first."}</p>
+        ${btn("Reports","file-text","nav","","reports")} ${btn(data.username ? "Sign out" : "End guest session","x","logout","primary")}`);
+    case "logout":
+      await api("logout");
+      return resetSession();
     case "nav":
       return navigate(val);
     case "close":
@@ -655,11 +719,13 @@ async function click(action, val) {
       return importDialog();
     case "export":
       return dialog("Export report", reports());
+    case "saved":
     case "download": {
-      const file = await api("export", { format: val });
+      const saved = action === "saved" && data.savedReports.find(r => String(r.id) === val);
+      const file = saved ? await api("saved", {id: saved.id}) : await api("export", { format: val });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
-      link.download =
+      link.download = saved ? `CyBrew-${saved.id}.${saved.format}` :
         "CyBrew-" +
         (data.demo ? "Demo-" : "") +
         new Date().toISOString().slice(0, 10) +
@@ -668,12 +734,17 @@ async function click(action, val) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       modal.close();
+      if (!saved && data.username) {
+        data = await api("state");
+        draw();
+        toast("Saved to your report library.");
+      }
       return;
     }
     case "cli":
       return dialog(
         "CLI guide",
-        `<p>Open a terminal in the CyBrew folder. Both interfaces use the same local database.</p>
+        `<p>Open a terminal in the CyBrew folder. Enter your local username when prompted or leave it blank for a temporary guest command.</p>
  <pre>python -m cybrew --help
 python -m cybrew overview
 python -m cybrew import report.json
@@ -701,6 +772,7 @@ python -m cybrew events</pre>
 }
 async function submit(form) {
   const values = Object.fromEntries(new FormData(form));
+  if (form.id === "access") return enter(form.dataset.mode, values);
   if (studio.forms[form.id]) return studio.forms[form.id](values, form);
   if (form.id === "hash") {
     const { file, algo, expect } = values;
@@ -799,9 +871,22 @@ document.addEventListener("input", (e) => {
   }
   if (e.target.closest("#hash")) $("#result").textContent = "";
 });
+// Check expiry without keeping unattended sessions alive.
+function checkSession() {
+  if (data && sessionStorage.getItem("session"))
+    api("session").catch(() => resetSession());
+}
+setInterval(checkSession, 30000);
+window.addEventListener("pageshow", e => { if (e.persisted) checkSession(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
 try {
-  data = await api("state", {}, sessionStorage.getItem("workspace") || "");
-  draw();
+  if (!sessionStorage.getItem("session")) {
+    legacy = (await api("setup")).legacy;
+    welcome();
+  } else {
+    data = await api("state", {}, sessionStorage.getItem("workspace") || "");
+    draw();
+  }
 } catch (e) {
   app.innerHTML = `<div class="loading"><h1>CyBrew</h1><p>${esc(e.message)}</p></div>`;
 }

@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -15,6 +16,10 @@ DEFAULT = "My workspace"
 DEMO = "Atlas Lab"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workspaces(name TEXT PRIMARY KEY COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS recent(id INTEGER PRIMARY KEY, ws TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reports(
+    id INTEGER PRIMARY KEY, ws TEXT NOT NULL, created TEXT NOT NULL,
+    format TEXT NOT NULL, content BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS assets(
     ws TEXT, name TEXT, source TEXT, detail TEXT, first_seen TEXT, last_seen TEXT,
     PRIMARY KEY(ws,name,source));
@@ -61,18 +66,41 @@ def workspace_name(value):
     return value.strip()
 
 
+def archive(db, ws, fmt, content):
+    db.execute("INSERT INTO reports(ws,created,format,content) VALUES (?,?,?,?)",
+               (ws, now(), fmt, content))
+
+
+class Guest:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        with self.db:
+            self.db.execute("INSERT INTO workspaces VALUES (?)", (DEFAULT,))
+
+    def close(self):
+        with self.lock:
+            self.db.close()
+
+
 @contextmanager
 def connect(base=None):
+    if isinstance(base, Guest):
+        with base.lock, base.db:
+            yield base.db
+        return
     directory = base or home()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     db = sqlite3.connect(directory / "cybrew.sqlite3", timeout=10)
     db.row_factory = sqlite3.Row
     try:
-        if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+        if db.execute("PRAGMA user_version").fetchone()[0] < 3:
             db.executescript(SCHEMA)
             with db:
                 db.execute("INSERT OR IGNORE INTO workspaces VALUES (?)", (DEFAULT,))
-                db.execute("PRAGMA user_version=2")
+                db.execute("PRAGMA user_version=3")
         with db:
             yield db
     finally:

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.3.0 · Local accounts
+
+- Create accounts, sign in or use a temporary guest session. Select your initials to sign out.
+- Return to your last workspace and download previous HTML, CSV and JSON exports from Reports.
+- Use `--user NAME` or `--guest` before CLI commands. [Link an older database](docs/GUIDE.md#accounts) with `signup NAME --adopt-existing` before registering in the GUI.
+
 ## 0.2.2 · Visual refresh
 
 New CyBrew monogram, two-tone Phosphor icons, Manrope headings, Geist body text and Geist Mono for technical values.
