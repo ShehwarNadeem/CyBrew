@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.4.1 · Sidebar
+
+Simplified the creator credit and added a GitHub icon that opens the CyBrew repository in a new tab. The version remains available in About CyBrew.
+
 ## 0.4.0 · VAPT Lab
 
 - Practice 16 decisions across four fictional policy exercises, with feedback and workspace progress.

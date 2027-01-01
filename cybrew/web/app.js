@@ -50,6 +50,7 @@ const srcIcon = (s) =>
     ModSecurity: "shield-half",
   })[s] || "scan-line";
 const source = (s) => `<span class="src">${ic(srcIcon(s), 15)}${esc(s)}</span>`;
+const repository = "https://github.com/ShehwarNadeem/CyBrew";
 const NAV = {
   overview: ["Overview", "layout-dashboard", "Security overview"],
   findings: ["Findings", "shield-alert"],
@@ -266,7 +267,8 @@ function draw() {
  <div class="spacer"></div>
  <nav class="extra"><button data-act="cli">${ic("square-terminal")}CLI guide ${ic("arrow-up-right", 15)}</button>
  <button data-act="about">${ic("circle-help")}About CyBrew</button></nav>
- <div class="signature"><span class="avatar">SN</span><div><b>Shehwar Nadeem</b><small>Creator · v${data.version}</small></div></div>
+ <footer class="signature"><span>By <strong>Shehwar Nadeem</strong></span>
+ <a class="icon-btn" href="${repository}" target="_blank" rel="noopener noreferrer" aria-label="Open CyBrew on GitHub in a new tab" title="CyBrew on GitHub">${ic("github", 21)}</a></footer>
  </aside>
  <div class="body">
  <header><div class="row crumbs">${iconBtn("panel-left", "Toggle navigation", "menu")}<span class="divider"></span><span>Workspace</span>${ic("chevron-right", 14)}<b>${label}</b></div>
@@ -770,7 +772,7 @@ python -m cybrew retest --help</pre>
  <p>CyBrew organizes saved security reports, tracks remediation, and connects findings to assets. Workspaces use local SQLite. Optional VirusTotal lookups send only a digest and your API key. Agents send the events you select to your configured collector. Atlas Lab contains fictional demo data.</p>
  <p>Use only evidence you have permission to review. Confirm findings with the asset owner.</p>
  <p>Phosphor Icons · Manrope · Geist &amp; Geist Mono</p>
- <a href="https://github.com/ShehwarNadeem/CyBrew" target="_blank" rel="noopener noreferrer">GitHub & documentation ↗</a>`,
+ <a href="${repository}" target="_blank" rel="noopener noreferrer">GitHub & documentation ↗</a>`,
       );
   }
 }
