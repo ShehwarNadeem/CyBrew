@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.2.2 · Visual refresh
+
+New CyBrew monogram, two-tone Phosphor icons, Manrope headings, Geist body text and Geist Mono for technical values.
+
 ## 0.2.1 · Light theme fix
 
 Fixed the low-contrast file picker in Scan center and File integrity.

@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 48" fill="none">
-  <path d="M40 14 22 3 4 13v22l18 10 18-11" stroke="#43e6c1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M18.5 14h7M20 14v7l-6 10q-1 2 2 2h13q3 0 2-2l-7-10v-7" stroke="#66f8d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M17 26c5-3 6 3 11 0l3 6H14z" fill="#43e6c1"/>
-  <circle cx="34" cy="22" r="2.6" fill="#52eacd"/><circle cx="40" cy="27" r="1.6" fill="#52eacd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CyBrew">
+  <defs>
+    <linearGradient id="c" x1="0" y1="0" x2="0.4" y2="1">
+      <stop stop-color="#baffed"/><stop offset="1" stop-color="#27ebbe"/>
+    </linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#39fbd1"/><stop offset="1" stop-color="#26b6fd"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#071f2a" stroke="#267772" stroke-width="1.5"/>
+  <path fill="url(#c)" d="M35 11H22L8 25v14l14 14h13l-8-9h-2l-8-8v-8l8-8h2z"/>
+  <path fill="url(#b)" fill-rule="evenodd" d="M40 11h5l10 10v6l-5 5 5 5v6L45 53h-5L29 41V23zm-2 11v7h5l4-4-4-4h-4zm0 13v7l1 1h4l4-4-4-4z"/>
 </svg>

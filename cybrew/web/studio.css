@@ -1,7 +1,7 @@
 @font-face {
-  font-family: Space;
-  src: url(space.woff2) format("woff2");
-  font-weight: 300 700;
+  font-family: Manrope;
+  src: url(manrope.woff2) format("woff2");
+  font-weight: 200 800;
   font-display: swap;
 }
 :root {
@@ -40,7 +40,7 @@ h3,
 .baseScore strong,
 .scanTiles b,
 .stats b {
-  font-family: Space, Inter, system-ui, sans-serif;
+  font-family: Manrope, Geist, system-ui, sans-serif;
 }
 h1 {
   font-size: clamp(26px, 2.4vw, 34px);
@@ -53,64 +53,38 @@ h2 {
 }
 h4 {
   font-size: 10.5px;
+  letter-spacing: 1.35px;
 }
 .brand {
-  font-size: 26px;
-  letter-spacing: -1.25px;
-  padding: 18px 11px 19px;
+  font-size: 27px;
+  font-weight: 820;
+  letter-spacing: -1.45px;
+  padding: 18px 9px;
+  gap: 11px;
+}
+.brand b {
+  font-weight: 770;
 }
 .logoMotion {
   position: relative;
   display: flex;
+  overflow: hidden;
+  border-radius: 11px;
+  box-shadow: 0 4px 14px #0cb8901f;
 }
-.logoMotion img {
-  animation: shine 5s ease-in-out infinite;
-}
-.logoMotion i {
+.logoMotion::after {
+  content: "";
   position: absolute;
-  top: 49%;
-  left: 46%;
-  width: 3px;
-  height: 3px;
-  opacity: 0;
-  color: var(--mint);
-  animation: brew 2.8s ease-out infinite;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 28%, #ccfffc6b 49%, transparent 70%);
+  animation: glint 6s ease-in-out infinite;
 }
-.logoMotion i:last-child {
-  animation-delay: 1.3s;
-  left: 55%;
-}
-@keyframes brew {
-  0% {
-    transform: translateY(3px) scale(0.6);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  75% {
-    opacity: 0.8;
-    transform: translate(-2px, -12px) scale(1.15);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(1px, -17px) scale(0.5);
-  }
-}
-@keyframes shine {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 1px #4de6c220);
-  }
-  50% {
-    filter: drop-shadow(0 0 7px #4de6c262);
-  }
+@keyframes glint {
+  0%, 67% { transform: translateX(-110%); }
+  93%, 100% { transform: translateX(110%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .logoMotion img,
-  .logoMotion i {
-    animation: none;
-  }
+  .logoMotion::after { display: none; }
 }
 body {
   min-height: 100vh;
@@ -140,7 +114,8 @@ nav.extra button {
   line-height: 20px;
   padding: 8px 12px;
   gap: 11px;
-  font-size: 13.25px;
+  font-size: 14px;
+  font-weight: 500;
 }
 .navMain h4 {
   margin: 18px 12px 7px;
@@ -717,17 +692,6 @@ html[data-theme="light"] .gridlines div {
 html[data-theme="light"] .ring svg > circle:first-child {
   stroke: var(--edge);
 }
-html[data-theme="light"] .logoMotion {
-  background: #102738;
-  border-radius: 11px;
-  padding: 5px;
-}
-html[data-theme="light"] .logoMotion img {
-  width: 30px;
-}
-html[data-theme="light"] .logoMotion i {
-  color: #4de6c2;
-}
 @media (max-height: 870px) {
   .navMain button,
   .extra button {
@@ -900,4 +864,42 @@ html[data-theme="light"] .logoMotion i {
   .mindGrid .z100 {
     zoom: 0.73;
   }
+}
+
+h1, h2, h3, .stats b, .scanTiles b {
+  font-weight: 740;
+}
+.metric strong, .ring strong, .baseScore strong {
+  font-weight: 770;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.navMain button .ic, .extra button .ic:first-child, .metric .tile .ic {
+  width: 20px;
+  height: 20px;
+}
+.navMain button[aria-current] {
+  font-weight: 635;
+  background: linear-gradient(105deg, var(--tint), color-mix(in srgb, var(--mint) 6%, var(--panel)));
+  box-shadow: inset 0 0 0 1px var(--glimmer);
+}
+.btn .ic { width: 18px; height: 18px; }
+.btn, .title { letter-spacing: -0.1px; }
+.btn { font-weight: 600; }
+.btn.primary { box-shadow: 0 3px 12px color-mix(in srgb, var(--mint) 14%, transparent); }
+.navMain .ic, .extra .ic { color: var(--muted); }
+.navMain [aria-current] .ic, nav button:hover .ic { color: var(--mint); }
+.metric .row, .legend, .levels button, .title, .heading p { font-size: 14px; }
+.metric .row { font-weight: 550; }
+.navMain button small, .delta, .labels, .gridlines, .scorecell {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1050px) {
+  .metric .row { font-size: 12px; }
+  .heading p { font-size: 13px; }
+}
+@media (max-width: 470px) {
+  .heading .btn { font-size: 12px; }
+  .metric .row { gap: 5px; }
+  .metric .tile .ic { width: 17px; height: 17px; }
 }

@@ -92,4 +92,4 @@ Use **Rate** beside a finding to assign a CVSS vector. Select the appearance ico
 
 **Muhammad Shehwar Nadeem** created CyBrew and leads the project. Copyright © 2027 Muhammad Shehwar Nadeem. CyBrew's original code and documentation are available under the [MIT License](LICENSE).
 
-The UI bundles [Inter](cybrew/web/Inter-LICENSE.txt), [Space Grotesk](cybrew/web/Space-Grotesk-LICENSE.txt) and [Lucide icons](cybrew/web/Lucide-LICENSE.txt) under their respective licenses. See [acknowledgments](AUTHORS.md) for attribution. CyBrew is an independent project.
+The UI bundles Manrope, Geist, Geist Mono and Phosphor Icons for offline use. See [acknowledgments and licenses](AUTHORS.md). CyBrew is an independent project.

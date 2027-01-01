@@ -6,10 +6,9 @@ Copyright © 2027 Muhammad Shehwar Nadeem. See the [MIT License](LICENSE).
 
 ## Bundled visual assets
 
-- [Space Grotesk](https://github.com/floriankarsten/space-grotesk), by the Space Grotesk Project Authors. The Latin variable font comes from `@fontsource-variable/space-grotesk` 6.0.2. [SIL Open Font License 1.1](cybrew/web/Space-Grotesk-LICENSE.txt).
-
-- [Inter](https://github.com/rsms/inter), by the Inter Project Authors. The Latin variable font comes from `@fontsource-variable/inter` 6.0.3. [SIL Open Font License 1.1](cybrew/web/Inter-LICENSE.txt).
-- [Lucide](https://lucide.dev/), by Lucide contributors, including work derived from Feather. The SVG sprite contains a subset of `lucide-static` 1.98.0. [ISC and MIT notices](cybrew/web/Lucide-LICENSE.txt).
+- [Manrope](cybrew/web/Manrope-LICENSE.txt) by the Manrope Project Authors, distributed via `@fontsource-variable/manrope` 6.0.1.
+- [Geist](cybrew/web/Geist-LICENSE.txt) and [Geist Mono](cybrew/web/Geist-Mono-LICENSE.txt) by the Geist Project Authors, distributed via Fontsource 6.0.2.
+- [Phosphor Icons](cybrew/web/Phosphor-LICENSE.txt), duotone SVG subset from `@phosphor-icons/core` 2.1.1.
 
 ## Interoperability
 

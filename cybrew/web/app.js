@@ -207,7 +207,7 @@ function draw() {
   app.innerHTML = `
  <button class="scrim" data-act="menu" aria-label="Close menu"></button>
  <aside>
- <button class="brand" data-act="nav" data-val="overview"><span class="logoMotion"><img src="mark.svg" alt="" width="37"><i></i><i></i></span><span>Cy<b>Brew</b></span></button>
+ <button class="brand" data-act="nav" data-val="overview"><span class="logoMotion"><img src="mark.svg" alt="" width="40" height="40"></span><span>Cy<b>Brew</b></span></button>
  <button class="switch" data-act="workspaces"><span class="layers">${ic("layers", 17)}</span><b>${esc(data.workspace)}</b>${data.demo ? "<small>Demo</small>" : ""}${ic("chevrons-up-down", 15)}</button>
  <nav class="navMain"><h4>Workspace</h4>${nav(keys.slice(0, 5))}<h4>Security</h4>${nav(["scan", "malware", "siem", "score"])}<h4>Investigate</h4>${nav(["mindmap", "plan", "history", "headers", "hash"])}</nav>
  <div class="spacer"></div>
@@ -694,7 +694,7 @@ python -m cybrew events</pre>
  <p>Created by <b>${esc(data.author)}</b> · MIT License</p>
  <p>CyBrew organizes saved security reports, tracks remediation, and connects findings to assets. Workspaces use local SQLite. Optional VirusTotal lookups send only a digest and your API key. Agents send the events you select to your configured collector. Atlas Lab contains fictional demo data.</p>
  <p>Use only evidence you have permission to review. Confirm findings with the asset owner.</p>
- <p>Icons by Lucide · Inter by the Inter Project Authors</p>
+ <p>Phosphor Icons · Manrope · Geist &amp; Geist Mono</p>
  <a href="https://github.com/ShehwarNadeem/CyBrew" target="_blank" rel="noopener noreferrer">GitHub & documentation ↗</a>`,
       );
   }

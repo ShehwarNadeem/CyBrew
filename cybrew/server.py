@@ -19,10 +19,11 @@ STATIC = {
     "style.css": "text/css; charset=utf-8",
     "studio.css": "text/css; charset=utf-8",
     "studio.js": "text/javascript; charset=utf-8",
-    "space.woff2": "font/woff2",
+    "manrope.woff2": "font/woff2",
     "icons.svg": "image/svg+xml",
     "mark.svg": "image/svg+xml",
-    "inter.woff2": "font/woff2",
+    "geist-mono.woff2": "font/woff2",
+    "geist.woff2": "font/woff2",
 }
 REPORTS = {"json": "application/json", "csv": "text/csv", "html": "text/html"}
 
