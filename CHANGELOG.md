@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.2.0 · Defensive monitoring and review
+
+- Added [Scan center](docs/WORKFLOWS.md), local malware inspection, explicit VirusTotal file-hash lookups, and a CVSS 3.1 base calculator with source restoration.
+- Added [event agents and SIEM](docs/SIEM.md) with per-agent credentials, verified HTTPS for remote delivery, event filters, repeat alert grouping, review, and promotion.
+- Added a workspace mind map, assessment plan, and JSON exports for each.
+- Added a system-aware appearance selector, reduced-motion logo animation, and Space Grotesk typography.
+- Updated the portable build and CLI. Existing workspaces upgrade automatically to schema 2. Back up the data directory before upgrading. Reimport older SARIF and Greenbone reports to populate retained numeric scores.
+
+The agent is a foreground, bounded collector. VirusTotal lookups require a key. Support for saved evidence and retest documentation does not include live penetration testing.
+
 ## 0.1.0 · First public release
 
 - Added a shared SQLite workspace for a local browser GUI and a Python CLI.

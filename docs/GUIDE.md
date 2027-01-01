@@ -4,6 +4,8 @@
 
 ## Installation
 
+For version 0.2, see [Scan center, scoring, file inspection and planning](WORKFLOWS.md) and [SIEM agent setup](SIEM.md). Before upgrading, [back up the entire data directory](../SECURITY.md#backup-and-removal). The first launch adds tables for scores, documents and agent events. Use one version at a time.
+
 CyBrew requires Python 3.10 or newer with the standard SQLite module. The GUI uses a local web browser with JavaScript, session storage, and modern SVG support. Use the CLI on headless hosts.
 
 | System | Check Python | Start the portable application | Start from the repository |
@@ -54,8 +56,17 @@ A repeat import refreshes the last observation and its metadata. It neither reop
 
 ## CLI reference
 
+Use `cybrew COMMAND --help` for command-specific options. The [defensive workflows](WORKFLOWS.md) and [agent guide](SIEM.md) include complete examples.
+
 | Command | Purpose |
 | --- | --- |
+| `cybrew scan KIND [FILE] --asset NAME` | Review system settings or a website, application, or network evidence file. |
+| `cybrew malware FILE [--virustotal]` | Check a local file. The flag explicitly requests a VirusTotal digest lookup. Read the verdict field even when the command succeeds. |
+| `cybrew cvss VECTOR [--finding ID]` | Calculate or apply a score. Use `cvss --clear --finding ID` to restore the source. |
+| `cybrew enroll NAME` and `cybrew revoke ID` | Create a one-time agent credential or stop accepting it. |
+| `cybrew collector` and `cybrew agent URL` | Start a dedicated listener or send selected logs. Supply `--file FILE` or `--system` to the agent. |
+| `cybrew events` and `cybrew review ID [--promote]` | List events, acknowledge them or create a finding. |
+| `cybrew plan` and `cybrew mindmap` | Print the workspace documents saved in the GUI. |
 | `cybrew --version` | Print the installed version. |
 | `cybrew gui [--no-browser] [--port 8765]` | Run the loopback GUI. The default port is assigned automatically. |
 | `cybrew workspaces [--create NAME]` | List workspaces or create one. Atlas Lab is reserved for demo data. |

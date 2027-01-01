@@ -22,6 +22,13 @@ The GUI serves bundled assets on `127.0.0.1`. It uses a random per-process sessi
 
 Do not expose it through a proxy, forward its port, or paste its terminal output into a public issue. Stop the process to invalidate the link. Anyone controlling your OS account or browser may also access your data. Use the CLI on hosts without a suitable private browser session.
 
+## Optional connections and sensitive data
+
+- **Malware scanner** sends the selected bytes to the local CyBrew process. It invokes installed antivirus providers without executing the selected file. CyBrew does not store the sample. Providers may have their own logging or cloud policies. Do not treat an absent detection or an unknown hash as a safety guarantee.
+- **VirusTotal** receives your key and SHA-256 only after an explicit lookup. A digest can identify a file. The external report link also shares that digest. A one-time key is cleared from the input at lookup and is not written to SQLite. Environment keys remain available to the process. Do not share keys or use them outside their terms.
+- **Agents** send selected log fields to the configured collector. Treat tokens like passwords and review logs for sensitive material. A token allows event submission for one agent only. Revoke lost credentials promptly. The separate HTTPS collector is intended for trusted, access-controlled environments. See [the SIEM guide](docs/SIEM.md) for requirements and limits.
+- **Retention** includes up to 5,000 events per workspace. Agent names, credential digests, event messages, CVSS vectors, personal notes and planning documents are stored locally. Revoking an agent stops writes and does not erase existing data. Promoting an event adds a summary to standard finding reports.
+
 ## Backup and removal
 
 1. Stop CyBrew and close other processes using the database.
