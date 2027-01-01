@@ -21,7 +21,7 @@ python -m playwright install chromium
 python tools/browser_check.py
 ```
 
-To build a wheel, install `build` and run `python -m build --wheel`. The GitHub test matrix runs the standard tests, portable demo, and installation checks on Windows, macOS, and Ubuntu.
+To build a wheel, install `build` and run `python -m build --wheel`. The GitHub test matrix runs the standard tests, portable demo, and installation checks on Windows, macOS, and Ubuntu. Additional jobs test the CLI and local server inside a [Kali Rolling container](https://www.kali.org/docs/containers/official-kalilinux-docker-images/) and exercise the portable GUI in Chromium on Ubuntu.
 
 ## Adding an importer
 

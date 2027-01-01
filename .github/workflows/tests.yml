@@ -22,3 +22,39 @@ jobs:
       - run: python dist/CyBrew.pyz demo
       - run: python -m pip install .
       - run: cybrew --version
+
+  kali:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the CLI and local server on Kali Rolling
+        run: |
+          docker run --rm -v "$PWD:/source:ro" -w /source \
+            -e DEBIAN_FRONTEND=noninteractive -e PYTHONDONTWRITEBYTECODE=1 \
+            kalilinux/kali-rolling@sha256:c10654b9e937949a5468a3989d541403dc0f51d2fb83d28dda4ab696f1541908 \
+            /bin/sh -ec '
+              apt-get -o Acquire::Retries=2 update -qq
+              apt-get install -y --no-install-recommends python3
+              python3 --version
+              python3 -m unittest discover -s tests -v
+              python3 -m cybrew import examples/zap.json examples/inventory.xml
+              python3 -m cybrew overview
+            '
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install chromium --only-shell --with-deps
+      - run: python tools/portable.py
+      - run: python tools/browser_check.py
